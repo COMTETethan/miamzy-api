@@ -94,6 +94,7 @@ read -r I1 I2 <<< "$($PSQL -Atc "SELECT string_agg(id::text,' ') FROM (SELECT id
 | 8.1 | ✅ [`etape-8/capture-tests-verts.png`](etape-8/capture-tests-verts.png) | `npm test` : 52 tests verts | `npm test -- --reporter=verbose` (nécessite `postgres` et `redis` lancés) |
 | 8.2 | ✅ [`etape-8/capture-test-rouge.png`](etape-8/capture-test-rouge.png) | **Un test rouge après sabotage**, puis la restauration | `scripts/sabotage.sh pagination` (ou `idempotence`) : capturer la partie « Tests avec le code saboté » |
 | 8.3 | ✅ inclus dans [`etape-8/capture-test-rouge.png`](etape-8/capture-test-rouge.png) | La fin du même script : 52 verts après restauration | Bas de la sortie de `scripts/sabotage.sh` |
+| 9.1 | ✅ [`etape-9/position-livreurs.txt`](etape-9/position-livreurs.txt) | **Démo à deux livreurs simulés** : 50 envois d'un livreur ⇒ `20 200` et `30 429` ; l'autre livreur (même IP) reste en 200 ; compteurs Redis séparés ; 1 ligne par livreur (sortie réelle, pas de capture Swagger : la démo est un scénario de plusieurs appels) | `scripts/preuves/etape-9.sh > preuves/etape-9/position-livreurs.txt` (API lancée, base seedée ; `API=http://localhost:3100` si le port 3000 est pris) |
 
 ### Étape 6 : lancer l'API en local (obligatoire pour les captures 6.x)
 

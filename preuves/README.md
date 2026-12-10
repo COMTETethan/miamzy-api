@@ -31,6 +31,7 @@ commandes de l'étape 1 ne contiennent pas encore `promoCode`/`discountCents` (a
 | 8 | [`etape-8/sabotage-pagination.txt`](etape-8/sabotage-pagination.txt) | Plafond retiré ⇒ 1 rouge (250 éléments) ⇒ restauration ⇒ 52 verts |
 | 8 | [`etape-8/sabotage-profil.txt`](etape-8/sabotage-profil.txt) | DTO contourné ⇒ 1 rouge ⇒ restauration ⇒ 52 verts |
 | 8 | [`etape-8/typecheck-build.txt`](etape-8/typecheck-build.txt) | `tsc --noEmit` et build sans erreur |
+| 9 | [`etape-9/position-livreurs.txt`](etape-9/position-livreurs.txt) | Démo à **deux livreurs simulés** (même IP) : envoi + lecture de la position ; le livreur qui envoie 50 positions reçoit 20 × 200 puis 30 × 429 (`Retry-After`) ; l'autre livreur et les clients ne sont pas ralentis ; compteurs Redis indépendants ; 1 ligne par livreur en base |
 
 Le sujet demande aussi des captures d'écran : elles sont dans chaque dossier (`capture-*.png`), prises
 via Swagger UI. Leur liste et la façon de les régénérer sont dans [`CAPTURES.md`](CAPTURES.md).

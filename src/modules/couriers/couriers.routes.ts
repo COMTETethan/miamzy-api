@@ -12,5 +12,7 @@ export const courierReadRoutes = new Hono().get('/couriers/:courierId/position',
  * le quota IP des autres, et les autres livreurs n'ont pas à partager le compteur d'un seul.
  */
 export function courierWriteRoutes(...middlewares: MiddlewareHandler[]) {
-  return new Hono().on(['PUT'], ['/couriers/:courierId/position'],...middlewares, controller.putPosition);
+  // `.on(['PUT'], …)` plutôt que `.put(…)` : seule cette forme accepte un nombre variable de middlewares
+  // (`.put(chemin, ...middlewares, handler)` est refusé par le typage de Hono). Même comportement.
+  return new Hono().on(['PUT'], ['/couriers/:courierId/position'], ...middlewares, controller.putPosition);
 }

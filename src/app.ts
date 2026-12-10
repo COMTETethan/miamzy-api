@@ -43,8 +43,9 @@ export function createApp(options: AppOptions = {}) {
   v1.route(
     '/',
     courierWriteRoutes(
-      // 1) Limite PAR LIVREUR. Un identifiant qui n'est pas un UUID n'ouvre aucune clé Redis (retombe sur l'IP) :
-      //    pas de pollution de Redis avec des clés arbitraires ; la validation renverra 400.
+      // 1) Limite PAR LIVREUR. Un identifiant qui n'est pas un UUID retombe sur l'IP (la validation renverra 400) :
+      //    aucune chaîne arbitraire ne devient une clé Redis. Un UUID bien formé mais inexistant crée bien une clé
+      //    (TTL 60 s) ; le nombre de clés est borné par le filet par IP ci-dessous.
       rateLimit({
         redis,
         max: env.COURIER_RATE_LIMIT_MAX,
