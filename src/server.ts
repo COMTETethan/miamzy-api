@@ -3,6 +3,7 @@ import { createApp } from './app.js';
 import { purgeExpiredIdempotencyKeys } from './modules/payments/idempotency.js';
 import { env } from './config/env.js';
 import { prisma } from './shared/db/prisma.js';
+import { redis } from './shared/redis.js';
 import { logger } from './shared/utils/logger.js';
 
 const app = createApp();
@@ -21,7 +22,7 @@ purgeTimer.unref();
 async function shutdown(signal: string) {
   logger.info('Arrêt en cours', { signal });
   server.close();
-  await prisma.$disconnect();
+  await Promise.allSettled([prisma.$disconnect(), redis.quit()]);
   process.exit(0);
 }
 process.on('SIGINT', () => void shutdown('SIGINT'));
