@@ -1,0 +1,65 @@
+# Étape 9 — position des livreurs (limite par livreur : 20 requêtes / 60 s)
+# Généré le 2026-12-10T16:16:24Z par scripts/preuves/etape-9.sh
+
+## 1. Léa envoie sa position, un client la lit
+$ curl -X PUT http://localhost:3100/api/v1/couriers/d0000000-0000-4000-8000-000000000001/position -H 'Content-Type: application/json' -d '{"latitude":45.764,"longitude":4.8357,"accuracyMeters":8}'
+HTTP/1.1 200 OK
+content-type: application/json
+ratelimit-limit: 20
+ratelimit-remaining: 19
+ratelimit-reset: 60
+
+{"courierId":"d0000000-0000-4000-8000-000000000001","latitude":45.764,"longitude":4.8357,"accuracyMeters":8,"updatedAt":"2026-12-10T16:16:27.747Z"}
+
+$ curl http://localhost:3100/api/v1/couriers/d0000000-0000-4000-8000-000000000001/position
+HTTP/1.1 200 OK
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 99
+ratelimit-reset: 60
+
+{"courierId":"d0000000-0000-4000-8000-000000000001","latitude":45.764,"longitude":4.8357,"accuracyMeters":8,"updatedAt":"2026-12-10T16:16:27.747Z"}
+
+## 2. Le téléphone de Karim bugue : 50 positions en 1 seconde (même IP que Léa)
+$ for i in $(seq 50); do curl -s -o /dev/null -w '%{http_code}\n' -X PUT …/couriers/$KARIM/position …; done | sort | uniq -c
+     20 200
+     30 429
+
+## 3. Détail d'un refus de Karim (429 + Retry-After + format d'erreur uniforme)
+$ curl -X PUT http://localhost:3100/api/v1/couriers/d0000000-0000-4000-8000-000000000002/position -H 'Content-Type: application/json' -d '{"latitude":45.764,"longitude":4.8357}'
+HTTP/1.1 429 Too Many Requests
+content-type: application/json
+ratelimit-limit: 20
+ratelimit-remaining: 0
+ratelimit-reset: 56
+retry-after: 56
+
+{"error":{"code":"RATE_LIMIT_EXCEEDED","message":"Trop de requêtes. Réessayez dans 56 secondes.","details":{"limit":20,"windowSeconds":60,"retryAfterSeconds":56},"timestamp":"2026-12-10T16:16:32.661Z","path":"/api/v1/couriers/d0000000-0000-4000-8000-000000000002/position"}}
+
+## 4. Pendant ce temps, Léa (même IP) n'est PAS ralentie : 3 envois espacés → 3 × 200
+      3 200
+
+## 5. Les clients peuvent toujours lire (le spam n'a pas consommé le quota général de l'IP)
+$ curl http://localhost:3100/api/v1/couriers/d0000000-0000-4000-8000-000000000001/position
+HTTP/1.1 200 OK
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 98
+ratelimit-reset: 52
+
+{"courierId":"d0000000-0000-4000-8000-000000000001","latitude":45.764,"longitude":4.8357,"accuracyMeters":8,"updatedAt":"2026-12-10T16:16:35.248Z"}
+
+## 6. Compteurs Redis : un compteur par livreur, indépendants
+ratelimit:courier-ip:ip:::1 → valeur=24, expire dans 47 s
+ratelimit:courier:d0000000-0000-4000-8000-000000000001 → valeur=4, expire dans 46 s
+ratelimit:courier:d0000000-0000-4000-8000-000000000002 → valeur=51, expire dans 47 s
+
+## 7. Une seule ligne par livreur en base (la position est remplacée, jamais accumulée)
+$ psql -c "SELECT courier_id, latitude, longitude, updated_at FROM courier_positions ORDER BY courier_id"
+              courier_id              | latitude | longitude |         updated_at         
+--------------------------------------+----------+-----------+----------------------------
+ d0000000-0000-4000-8000-000000000001 |   45.764 |    4.8357 | 2026-12-10 16:16:35.248+00
+ d0000000-0000-4000-8000-000000000002 |   45.764 |    4.8357 | 2026-12-10 16:16:30.195+00
+(2 rows)
+
+
