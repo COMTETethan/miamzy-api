@@ -1,0 +1,17 @@
+import { Hono } from 'hono';
+import { docsRoutes } from './modules/docs/docs.routes.js';
+import { handleError, handleNotFound } from './shared/errors/error-handler.js';
+
+export function createApp() {
+  const app = new Hono();
+
+  app.get('/health', (c) => c.json({ status: 'ok' }));
+  app.route('/', docsRoutes);
+
+  const v1 = new Hono();
+  app.route('/api/v1', v1);
+
+  app.notFound(handleNotFound);
+  app.onError(handleError);
+  return app;
+}
