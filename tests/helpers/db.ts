@@ -44,3 +44,21 @@ export async function seedFixtures(): Promise<void> {
     ],
   });
 }
+
+/** Crée `count` commandes PENDING (1 burger) avec des dates distinctes, pour tester la pagination. */
+export async function seedOrders(count: number): Promise<void> {
+  const base = Date.UTC(2026, 0, 1);
+  const orders = Array.from({ length: count }, (_, i) => ({
+    id: crypto.randomUUID(),
+    userId: FIXTURE.userId,
+    restaurantId: FIXTURE.restaurantId,
+    subtotalCents: 1290,
+    deliveryFeeCents: FIXTURE.deliveryFeeCents,
+    totalCents: 1290 + FIXTURE.deliveryFeeCents,
+    createdAt: new Date(base + i * 60_000),
+  }));
+  await prisma.order.createMany({ data: orders });
+  await prisma.orderItem.createMany({
+    data: orders.map((o) => ({ orderId: o.id, menuItemId: FIXTURE.burgerId, name: 'Burger', unitPriceCents: 1290, quantity: 1, lineTotalCents: 1290 })),
+  });
+}
