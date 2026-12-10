@@ -7,7 +7,7 @@
 
 ## Prompt initial (toutes étapes)
 
-**Ce qu'on a demandé à l'IA** : le prompt rédigé par Adrien (`message.txt`, dossier parent), qui
+**Ce qu'on a demandé à l'IA** : le prompt rédigé par Adrien, fourni tel quel dans [`prompt-initial.txt`](prompt-initial.txt), qui
 reprend les étapes 0 à 8 du TP avec la stack imposée (TypeScript, Hono, PostgreSQL, Prisma, Zod,
 Vitest, Docker Compose). Il oblige à vérifier chaque étape avant la suivante, à n'inventer aucune
 preuve et à tenir à jour le contrat et les journaux. Consigne ajoutée : tout faire dans `TP1/`.

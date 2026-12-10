@@ -10,6 +10,7 @@ pagination, paiement idempotent, profil sans fuite, rate limiting, codes promo e
 | [`docs/openapi.yaml`](docs/openapi.yaml) | Contrat OpenAPI 3.1 (servi par Swagger UI sur `/docs`) |
 | [`docs/journal-decisions.md`](docs/journal-decisions.md) | Journal de décisions, étape par étape (aussi accessible via [`DECISIONS.md`](DECISIONS.md)) |
 | [`docs/journal-prompts.md`](docs/journal-prompts.md) | Journal des prompts IA (aussi accessible via [`PROMPTS.md`](PROMPTS.md)) |
+| [`docs/prompt-initial.txt`](docs/prompt-initial.txt) | Prompt initial donné à l'IA pour la partie 2, tel quel |
 | [`docs/tests.md`](docs/tests.md) | Documentation de la suite de tests et du sabotage |
 | [`preuves/`](preuves/README.md) | Preuves réelles de chaque étape (sorties de commandes) |
 

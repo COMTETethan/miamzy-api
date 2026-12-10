@@ -1,0 +1,628 @@
+# Mission : Développer l'API Miamzy — TP API REST
+
+Tu es un développeur backend senior spécialisé en TypeScript, Hono, PostgreSQL et Prisma.
+
+Ta mission est de concevoir et développer intégralement l'API REST de **Miamzy**, une startup fictive de livraison de repas, en respectant strictement les exigences pédagogiques du TP fourni.
+
+Tu dois travailler progressivement, vérifier chaque étape et produire des preuves concrètes de fonctionnement.
+
+Tu ne dois pas simplement écrire du code : tu dois construire une API maintenable, cohérente, testée, documentée et démontrable.
+
+---
+
+# 1. Stack technique imposée
+
+Utilise exclusivement les technologies suivantes, sauf justification technique indispensable :
+
+- Runtime : Node.js avec TypeScript.
+- Framework HTTP : Hono.
+- Base de données : PostgreSQL.
+- ORM : Prisma.
+- Validation : Zod.
+- Documentation : OpenAPI avec Swagger UI.
+- Tests : Vitest.
+- Conteneurisation : Docker et Docker Compose.
+- Tests HTTP manuels : Bruno ou curl.
+
+Utilise des versions stables et compatibles entre elles.
+
+# 2. Architecture
+
+Construis un monolithe modulaire.
+
+L'architecture doit séparer clairement :
+
+- Routes HTTP.
+- Controllers / Handlers.
+- Services métier.
+- Accès aux données / repositories lorsque pertinent.
+- Schémas de validation.
+- Middleware.
+- Gestion centralisée des erreurs.
+- Configuration.
+- Tests.
+
+Exemple de structure indicative :
+
+```text
+src/
+├── modules/
+│   ├── orders/
+│   │   ├── orders.routes.ts
+│   │   ├── orders.controller.ts
+│   │   ├── orders.service.ts
+│   │   ├── orders.repository.ts
+│   │   └── orders.schema.ts
+│   ├── payments/
+│   ├── users/
+│   ├── restaurants/
+│   └── promotions/
+├── shared/
+│   ├── errors/
+│   ├── middleware/
+│   ├── validation/
+│   └── utils/
+├── config/
+├── app.ts
+└── server.ts
+
+prisma/
+├── schema.prisma
+├── migrations/
+└── seed.ts
+
+tests/
+preuves/
+docs/
+```
+
+Tu peux améliorer cette structure si tu as une justification pertinente.
+
+Évite la surarchitecture : aucun microservice, aucun Kubernetes, aucun système complexe inutile.
+
+# 3. Règles générales du projet
+
+- Aucune authentification pour le moment : elle sera traitée dans un futur bloc.
+- Ne pas inventer de fonctionnalités hors périmètre sans nécessité.
+- Respecter les principes REST.
+- Toutes les routes doivent être versionnées sous `/api/v1`.
+- Aucun verbe dans les URL.
+- Utiliser des codes HTTP adaptés.
+- Les réponses doivent être cohérentes et documentées.
+- Toutes les entrées doivent être validées.
+- Ne jamais exposer les mots de passe, même hachés, dans les réponses HTTP.
+- Les prix sont stockés en centimes entiers (EUR).
+- Les dates sont échangées au format ISO 8601 en UTC.
+- Utiliser des transactions SQL lorsque plusieurs écritures doivent être atomiques.
+- Prévoir des contraintes d'intégrité en base.
+- Utiliser des variables d'environnement et fournir un `.env.example`.
+- Ne jamais versionner de secrets.
+
+# 4. Les cinq besoins fonctionnels
+
+L'API doit permettre :
+
+1. Lister les commandes.
+2. Consulter une commande.
+3. Créer une commande dans un restaurant.
+4. Payer une commande.
+5. Consulter le profil d'un utilisateur.
+
+Tu es libre de choisir les URL et les formats de réponses, mais chaque comportement doit être cohérent, documenté et démontrable.
+
+Les cinq fonctionnalités doivent être opérationnelles avant de commencer les protections avancées.
+
+---
+
+# 5. Méthode de travail obligatoire
+
+Tu dois réaliser le projet dans l'ordre exact des étapes 0 à 8 du TP.
+
+Pour chaque étape :
+
+1. Lire les exigences.
+2. Examiner le code existant et les étapes précédentes.
+3. Identifier les décisions techniques nécessaires.
+4. Implémenter uniquement ce qui concerne l'étape.
+5. Lancer les commandes de vérification.
+6. Exécuter les tests concernés.
+7. Corriger les problèmes.
+8. Mettre à jour la documentation.
+9. Enregistrer les preuves réellement obtenues dans `preuves/`.
+10. Mettre à jour le journal de décisions.
+11. Présenter un bilan : réalisé, vérifié, non vérifié, éventuels problèmes.
+
+Ne passe pas à l'étape suivante tant que les critères de validation de l'étape actuelle ne sont pas satisfaits.
+
+Tu peux travailler de manière autonome : ne demande pas mon autorisation entre les étapes, sauf si une décision indispensable est impossible à prendre sans moi.
+
+Ne prétends jamais avoir exécuté une commande, un test ou une requête si ce n'est pas réellement le cas.
+
+Si une commande échoue, analyse la cause et corrige-la avant de continuer.
+
+---
+
+# ÉTAPE 0 — Conception et contrat API
+
+Objectif : définir le contrat avant d'écrire les fonctionnalités.
+
+Commence par :
+
+- Définir les modèles métier.
+- Définir les relations entre utilisateurs, restaurants, commandes, lignes de commande et paiements.
+- Définir les routes.
+- Définir les payloads entrants.
+- Définir les réponses réussies.
+- Définir les erreurs possibles.
+- Définir les unités monétaires et formats de dates.
+- Définir les codes HTTP.
+
+Produis un contrat OpenAPI 3.x dans :
+
+`docs/openapi.yaml`
+
+Le contrat doit décrire les cinq besoins fonctionnels.
+
+Prévois notamment des réponses documentées pour :
+
+- 200 : succès.
+- 201 : ressource créée.
+- 400 : requête invalide.
+- 404 : ressource inexistante.
+- 409 : conflit métier ou idempotence incompatible.
+- 422 : données valides syntaxiquement mais refusées par les règles métier.
+- 429 : limitation de débit.
+- 500 : erreur interne.
+
+Prévois également un schéma uniforme pour les erreurs.
+
+À cette étape, crée le fichier :
+
+`docs/journal-decisions.md`
+
+Il doit contenir le tableau fourni dans le sujet, avec les décisions prises et leurs justifications.
+
+Ne commence pas l'implémentation des fonctionnalités avant que le contrat soit défini.
+
+Critères de validation :
+
+- Contrat OpenAPI présent.
+- Routes documentées.
+- Requêtes et réponses documentées.
+- Erreurs documentées.
+- Journal de décisions initialisé.
+
+---
+
+# ÉTAPE 1 — Les cinq routes fonctionnelles
+
+Implémente les cinq besoins.
+
+Tu peux choisir les URL REST appropriées, par exemple :
+
+- GET `/api/v1/orders`
+- GET `/api/v1/orders/:id`
+- POST `/api/v1/restaurants/:restaurantId/orders`
+- POST `/api/v1/orders/:orderId/payments`
+- GET `/api/v1/users/:userId/profile`
+
+Adapte-les si nécessaire, mais conserve une cohérence REST.
+
+Exigences :
+
+1. Toutes les routes fonctionnent avec PostgreSQL.
+2. Les données sont persistantes.
+3. La création d'une commande renvoie HTTP 201.
+4. Une commande contient un restaurant, un utilisateur, des lignes et des montants cohérents.
+5. Les prix sont calculés côté serveur, jamais acceptés aveuglément depuis le client.
+6. Les articles doivent appartenir au restaurant concerné.
+7. Les données de test doivent être réalistes.
+
+Crée un seed Prisma qui génère au minimum :
+
+- 20 restaurants.
+- Des utilisateurs de test.
+- Des articles de restaurant.
+- 5 000 commandes.
+- Des lignes de commande cohérentes avec les commandes.
+
+Le seed doit être reproductible et ne pas créer de doublons à chaque exécution.
+
+Prévois un Docker Compose fonctionnel pour PostgreSQL et l'application.
+
+Critères de validation :
+
+- Les cinq routes répondent.
+- Les données viennent réellement de PostgreSQL.
+- Les 20 restaurants et 5 000 commandes existent.
+- La création renvoie 201.
+- Les captures ou sorties de commandes sont enregistrées dans `preuves/`.
+
+---
+
+# ÉTAPE 2 — Gestion centralisée des erreurs
+
+Crée un système unique de gestion des erreurs.
+
+Toutes les erreurs doivent avoir exactement le même format JSON.
+
+Exemple :
+
+```json
+{
+  "error": {
+    "code": "ORDER_NOT_FOUND",
+    "message": "La commande demandée est introuvable.",
+    "details": null,
+    "timestamp": "2026-11-20T10:00:00.000Z",
+    "path": "/api/v1/orders/unknown"
+  }
+}
+```
+
+Prévois :
+
+- Une erreur métier personnalisée.
+- Un middleware ou gestionnaire global d'erreurs.
+- La gestion des erreurs de validation Zod.
+- La gestion des erreurs Prisma pertinentes.
+- La gestion des JSON mal formés.
+- La gestion des routes inexistantes.
+
+Exigences de démonstration :
+
+1. Une commande inexistante renvoie 404.
+2. Un panier vide renvoie 400 ou 422 avec un message explicite.
+3. Un JSON illisible renvoie une erreur 4xx et jamais 500.
+
+Toutes les erreurs doivent conserver le même format.
+
+Ajoute les tests et les preuves correspondantes.
+
+---
+
+# ÉTAPE 3 — Pagination des commandes
+
+Implémente une pagination réelle au niveau PostgreSQL.
+
+Décisions recommandées :
+
+- Pagination par numéro de page.
+- 20 éléments par défaut.
+- Maximum de 100 éléments.
+- Si le client demande 100 000 éléments, plafonner à 100.
+
+Utilise les fonctionnalités Prisma adaptées :
+
+- `skip`
+- `take`
+- `orderBy`
+
+Ne récupère jamais toutes les commandes pour les découper ensuite en mémoire.
+
+Ajoute des métadonnées :
+
+```json
+{
+  "data": [],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 5000,
+    "totalPages": 250
+  }
+}
+```
+
+Les valeurs doivent être calculées depuis la base.
+
+Exigences :
+
+- Sans paramètres, une seule page est renvoyée.
+- La page suivante est accessible.
+- Le plafond de 100 est respecté.
+- La requête SQL ne récupère que la page demandée.
+- Les résultats ont un ordre déterministe.
+
+Enregistre dans le journal la requête SQL réellement utilisée.
+
+Ajoute une preuve pour une demande de 100 000 éléments.
+
+---
+
+# ÉTAPE 4 — Paiement idempotent
+
+C'est une étape critique.
+
+Un même paiement envoyé plusieurs fois avec la même clé d'idempotence ne doit créer qu'un seul paiement.
+
+Utilise un header HTTP :
+
+`Idempotency-Key`
+
+Règles :
+
+1. La clé est fournie par le client.
+2. Une clé manquante entraîne un refus explicite, par exemple HTTP 400.
+3. La clé est associée à un utilisateur et à une opération de paiement.
+4. La clé est enregistrée durablement en base.
+5. Une contrainte UNIQUE en base garantit l'absence de doublons.
+6. Le paiement et son enregistrement d'idempotence sont gérés dans une transaction.
+7. Deux requêtes concurrentes avec la même clé ne peuvent pas créer deux paiements.
+8. Une clé identique avec un contenu différent entraîne un HTTP 409.
+9. Une clé différente permet une nouvelle opération si les règles métier l'autorisent.
+
+Le deuxième et le troisième envoi de la même requête doivent renvoyer exactement la même réponse métier que le premier.
+
+Attention : ne simule pas l'idempotence uniquement avec une vérification en mémoire.
+
+Utilise PostgreSQL pour garantir la propriété, même si plusieurs instances de l'API fonctionnent simultanément.
+
+Définis une durée de conservation des clés dans le journal de décisions. La durée choisie doit être cohérente avec les exigences de réessai.
+
+Démonstration obligatoire :
+
+- Envoyer trois fois le même paiement avec la même clé.
+- Comparer les trois réponses.
+- Vérifier qu'un seul paiement existe en base.
+- Envoyer une nouvelle clé et vérifier qu'elle est traitée comme une nouvelle opération.
+- Tester l'absence de clé.
+- Tester une clé réutilisée avec un contenu différent.
+
+Enregistre les résultats dans `preuves/`.
+
+---
+
+# ÉTAPE 5 — Protection du profil utilisateur
+
+La base doit contenir au minimum :
+
+- Adresse e-mail.
+- Numéro de téléphone.
+- Mot de passe haché.
+
+Utilise un algorithme de hachage adapté aux mots de passe, comme Argon2id.
+
+La route du profil ne doit jamais renvoyer :
+
+- Email.
+- Téléphone.
+- Mot de passe haché.
+
+Crée un DTO explicite pour la réponse publique.
+
+Ne renvoie jamais directement un objet Prisma User.
+
+Utilise une sélection explicite des champs ou un mapping DTO.
+
+Vérifie également que :
+
+- Les réponses de commandes ne contiennent pas l'utilisateur complet.
+- Les autres routes ne peuvent pas exposer accidentellement les colonnes sensibles.
+- L'ajout futur d'une colonne dans la table User ne l'expose pas automatiquement.
+
+Ajoute les tests qui vérifient l'absence des trois champs sensibles.
+
+Enregistre la réponse API et la liste des colonnes en base dans `preuves/`.
+
+---
+
+# ÉTAPE 6 — Rate limiting
+
+Implémente une limitation du nombre de requêtes.
+
+Objectif :
+
+- Un client excessif est limité.
+- Un deuxième client reste indépendant.
+- Une requête refusée ne touche pas PostgreSQL.
+
+Décisions :
+
+- Utiliser une limitation par adresse IP pour ce TP, puisque l'authentification n'existe pas encore.
+- Définir une limite raisonnable et documentée.
+- Répondre HTTP 429 lorsque la limite est dépassée.
+- Ajouter un header `Retry-After`.
+- Retourner une réponse d'erreur au format uniforme défini à l'étape 2.
+
+Le contrôle doit avoir lieu avant l'accès aux routes métier et à la base.
+
+Attention à l'environnement multi-instance :
+
+- Ne pas utiliser un compteur en mémoire comme solution finale.
+- Utiliser Redis pour partager les compteurs entre instances.
+- Ajouter Redis au Docker Compose.
+- Expliquer dans le journal de décisions pourquoi un compteur local ne suffit pas avec trois serveurs.
+
+Vérifie qu'une requête bloquée ne lance aucune requête métier vers PostgreSQL.
+
+Prévois un test avec deux IP clientes simulées.
+
+Ajoute les preuves des réponses 200 et 429.
+
+---
+
+# ÉTAPE 7 — Codes promotionnels sans casser l'existant
+
+Ajoute les codes promo sans casser les fonctionnalités déjà développées.
+
+Exigences :
+
+- Création d'une commande avec un code promo facultatif.
+- Une commande sans code promo continue de fonctionner exactement comme avant.
+- Un code promo valide applique une réduction.
+- Un code promo invalide est refusé avec une erreur explicite.
+- Les calculs sont réalisés côté serveur.
+- Les montants sont stockés en centimes.
+- Le montant final ne peut jamais être négatif.
+- Les règles de promotion sont cohérentes et testées.
+
+Prévois au minimum :
+
+- Code promotionnel.
+- Type de réduction : pourcentage ou montant fixe.
+- Valeur.
+- Date d'expiration.
+- État actif/inactif.
+
+Ne renomme et ne supprime aucun champ existant du contrat V1.
+
+Mets à jour OpenAPI.
+
+Vérifie les cas avec et sans promotion.
+
+Aucune nouvelle version de l'API ne doit être créée si la modification reste rétrocompatible.
+
+---
+
+# ÉTAPE 8 — Tests et sécurité de régression
+
+Crée une suite d'au moins six tests automatiques.
+
+Les tests doivent couvrir au minimum :
+
+1. Paiement idempotent.
+2. Pagination plafonnée.
+3. Profil sans données sensibles.
+4. Commande inexistante : 404.
+5. Création de commande avec panier vide.
+6. Création de commande avec code promo.
+
+Ajoute si possible des tests supplémentaires pour :
+
+- JSON mal formé.
+- Absence de clé d'idempotence.
+- Clé d'idempotence réutilisée avec un contenu différent.
+- Concurrence des paiements.
+- Rate limiting.
+- Isolation des clients.
+
+Les tests doivent être exécutables avec une seule commande.
+
+Par exemple :
+
+`npm test`
+
+Utilise une vraie base de test isolée, et pas des mocks pour prétendre vérifier les contraintes PostgreSQL.
+
+Ajoute :
+
+- Configuration Vitest.
+- Scripts npm.
+- Initialisation de la base de test.
+- Nettoyage des données de test.
+- Documentation des tests.
+
+Effectue un sabotage volontaire contrôlé :
+
+- Désactive temporairement une protection.
+- Vérifie qu'un test devient rouge.
+- Restaure immédiatement le code.
+- Relance les tests.
+- Enregistre les preuves des deux résultats.
+
+Ne laisse jamais le code dans un état saboté.
+
+---
+
+# 6. Documentation et preuves
+
+À la fin du projet, le dépôt doit contenir :
+
+```text
+docs/
+├── openapi.yaml
+└── journal-decisions.md
+
+preuves/
+├── etape-0/
+├── etape-1/
+├── etape-2/
+├── etape-3/
+├── etape-4/
+├── etape-5/
+├── etape-6/
+├── etape-7/
+└── etape-8/
+
+README.md
+```
+
+Le README doit expliquer :
+
+- Présentation du projet.
+- Technologies utilisées.
+- Architecture.
+- Prérequis.
+- Configuration des variables d'environnement.
+- Démarrage avec Docker Compose.
+- Migrations Prisma.
+- Seed de la base.
+- Lancement de l'API.
+- Accès à Swagger.
+- Lancement des tests.
+- Exemples de requêtes curl.
+- Fonctionnement de l'idempotence.
+- Fonctionnement du rate limiting.
+
+Crée également :
+
+`docs/journal-prompts.md`
+
+Ce journal doit contenir les demandes importantes faites à l'IA et les corrections apportées par le développeur.
+
+Ne fabrique jamais de captures d'écran ou de résultats.
+
+Si tu ne peux pas produire une capture, enregistre une sortie de commande, un fichier de requête Bruno ou un autre élément vérifiable.
+
+---
+
+# 7. Qualité du code
+
+Respecte les règles suivantes :
+
+- TypeScript strict.
+- Pas de `any` injustifié.
+- Fonctions courtes et compréhensibles.
+- Responsabilités clairement séparées.
+- Pas de logique métier dans les routes.
+- Pas de duplication inutile.
+- Validation de toutes les entrées.
+- Gestion cohérente des erreurs.
+- Transactions lorsque nécessaire.
+- Contraintes SQL adaptées.
+- Logs utiles sans données sensibles.
+- Variables d'environnement validées au démarrage.
+- Aucun secret dans Git.
+
+Ajoute les index PostgreSQL pertinents pour les recherches et la pagination.
+
+---
+
+# 8. Instructions finales
+
+Commence par examiner le contenu du dépôt actuel.
+
+Si le dépôt est vide, initialise le projet.
+
+Si des fichiers existent, ne les écrase pas sans les avoir examinés.
+
+Ensuite :
+
+1. Présente brièvement ton plan.
+2. Commence immédiatement par l'étape 0.
+3. Réalise les étapes dans l'ordre.
+4. Vérifie chaque critère avant de continuer.
+5. Maintiens le contrat OpenAPI à jour.
+6. Maintiens les journaux et les preuves à jour.
+7. Termine par un bilan global des exigences du TP.
+
+À la fin, fournis un tableau indiquant pour chaque exigence :
+
+- Conforme et testé.
+- Implémenté mais non vérifié.
+- Non implémenté.
+
+Ne déclare jamais le projet terminé si une exigence obligatoire reste non vérifiée.
+
+**Priorité absolue : respecter les exigences du TP, produire des preuves réelles et construire un backend que l'étudiant est capable de comprendre et de défendre à l'oral.**
