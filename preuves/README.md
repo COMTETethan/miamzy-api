@@ -32,5 +32,5 @@ commandes de l'étape 1 ne contiennent pas encore `promoCode`/`discountCents` (a
 | 8 | [`etape-8/sabotage-profil.txt`](etape-8/sabotage-profil.txt) | DTO contourné ⇒ 1 rouge ⇒ restauration ⇒ 52 verts |
 | 8 | [`etape-8/typecheck-build.txt`](etape-8/typecheck-build.txt) | `tsc --noEmit` et build sans erreur |
 
-Ces preuves sont des fichiers texte. Le sujet demande aussi des captures d'écran : la liste, avec les
-commandes à lancer, est dans [`CAPTURES.md`](CAPTURES.md).
+Le sujet demande aussi des captures d'écran : elles sont dans chaque dossier (`capture-*.png`), prises
+via Swagger UI. Leur liste et la façon de les régénérer sont dans [`CAPTURES.md`](CAPTURES.md).
