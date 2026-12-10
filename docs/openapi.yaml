@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Miamzy API
-  version: 1.1.0
+  version: 1.2.0
   description: |
     API REST de **Miamzy**, startup (fictive) de livraison de repas.
 
@@ -18,8 +18,14 @@ info:
       `RateLimit-Limit`, `RateLimit-Remaining` et `RateLimit-Reset` sont renvoyés ; un dépassement
       renvoie `429` avec `Retry-After`.
 
+    - **Rate limiting des livreurs** : `PUT /couriers/{courierId}/position` est limité **par livreur**
+      (20 requêtes / 60 s par défaut) et non par IP : un téléphone qui s'emballe reçoit des `429`
+      sans ralentir les autres livreurs.
+
     **Historique du contrat**
 
+    - `1.2.0` (étape 9) — position des livreurs. Changement **rétrocompatible** : deux routes
+      **ajoutées** (`PUT` et `GET /couriers/{courierId}/position`), aucune route existante modifiée.
     - `1.1.0` (étape 7) — codes promo. Changement **rétrocompatible**, donc pas de `/api/v2` :
       champ **facultatif** `promoCode` à la création d'une commande ; champs **ajoutés** `promoCode`
       et `discountCents` dans les réponses de commande ; nouvelle erreur `422 PROMO_CODE_INVALID`
@@ -36,6 +42,8 @@ tags:
     description: Paiements de commandes (idempotents)
   - name: Users
     description: Profils publics des utilisateurs
+  - name: Couriers
+    description: Position des livreurs (envoyée toutes les 5 s par leur téléphone)
 
 paths:
   /api/v1/orders:
@@ -204,8 +212,69 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /api/v1/couriers/{courierId}/position:
+    put:
+      tags: [Couriers]
+      operationId: putCourierPosition
+      summary: Envoyer (remplacer) la position d'un livreur
+      description: |
+        Le téléphone du livreur appelle cette route toutes les 5 secondes. `PUT` car la ressource
+        « dernière position du livreur » est **remplacée** (une seule par livreur, jamais d'historique) :
+        rejouer la même requête donne le même état, un doublon est donc sans conséquence.
+        Réponse `200` à chaque envoi (la ressource existe dès la création du livreur).
+
+        **Limite : 20 requêtes / 60 s par livreur** (le rythme normal est de 12). Au-delà : `429` avec
+        `Retry-After`. Cette limite est propre à chaque livreur : un livreur bloqué n'affecte ni les
+        autres livreurs ni l'adresse IP qu'ils partagent.
+      parameters:
+        - $ref: '#/components/parameters/CourierId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CourierPositionInput' }
+      responses:
+        '200':
+          description: Position enregistrée.
+          headers:
+            RateLimit-Limit: { $ref: '#/components/headers/RateLimit-Limit' }
+            RateLimit-Remaining: { $ref: '#/components/headers/RateLimit-Remaining' }
+            RateLimit-Reset: { $ref: '#/components/headers/RateLimit-Reset' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourierPosition' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    get:
+      tags: [Couriers]
+      operationId: getCourierPosition
+      summary: Lire la dernière position d'un livreur
+      description: |
+        `404 COURIER_NOT_FOUND` si le livreur n'existe pas, `404 COURIER_POSITION_UNKNOWN` s'il n'a
+        pas encore envoyé de position. Soumis à la limite générale par IP (100 requêtes / 60 s).
+      parameters:
+        - $ref: '#/components/parameters/CourierId'
+      responses:
+        '200':
+          description: Dernière position connue.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourierPosition' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
 components:
   parameters:
+    CourierId:
+      name: courierId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     Page:
       name: page
       in: query
@@ -425,6 +494,26 @@ components:
         memberSince: { type: string, format: date-time }
         ordersCount: { type: integer, example: 12 }
 
+    CourierPositionInput:
+      type: object
+      additionalProperties: false
+      required: [latitude, longitude]
+      properties:
+        latitude: { type: number, minimum: -90, maximum: 90, example: 45.764 }
+        longitude: { type: number, minimum: -180, maximum: 180, example: 4.8357 }
+        accuracyMeters: { type: number, minimum: 0, description: Précision du GPS en mètres (facultatif)., example: 8 }
+
+    CourierPosition:
+      type: object
+      additionalProperties: false
+      required: [courierId, latitude, longitude, accuracyMeters, updatedAt]
+      properties:
+        courierId: { type: string, format: uuid }
+        latitude: { type: number, example: 45.764 }
+        longitude: { type: number, example: 4.8357 }
+        accuracyMeters: { type: [number, 'null'], example: 8 }
+        updatedAt: { type: string, format: date-time, description: Instant de réception par le serveur. }
+
     ErrorResponse:
       type: object
       required: [error]
@@ -484,7 +573,7 @@ components:
                   timestamp: '2026-11-20T10:00:00.000Z'
                   path: /api/v1/orders/2a4e7d3c-9a63-4b1e-8a55-0c1f3a9b7e21/payments
     NotFound:
-      description: Ressource inexistante (`ORDER_NOT_FOUND`, `RESTAURANT_NOT_FOUND`, `USER_NOT_FOUND`, `ROUTE_NOT_FOUND`).
+      description: Ressource inexistante (`ORDER_NOT_FOUND`, `RESTAURANT_NOT_FOUND`, `USER_NOT_FOUND`, `COURIER_NOT_FOUND`, `COURIER_POSITION_UNKNOWN`, `ROUTE_NOT_FOUND`).
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -537,7 +626,7 @@ components:
               timestamp: '2026-11-20T10:00:00.000Z'
               path: /api/v1/restaurants/0b6e8f4c-2a39-4d6b-8c47-1a2b3c4d5e6f/orders
     TooManyRequests:
-      description: Trop de requêtes pour cette adresse IP (`RATE_LIMIT_EXCEEDED`).
+      description: Trop de requêtes pour cette adresse IP — ou, pour l'envoi de position, pour ce livreur (`RATE_LIMIT_EXCEEDED`).
       headers:
         Retry-After: { $ref: '#/components/headers/Retry-After' }
         RateLimit-Limit: { $ref: '#/components/headers/RateLimit-Limit' }

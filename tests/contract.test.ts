@@ -46,6 +46,12 @@ describe('Contrat OpenAPI respecté par l’implémentation', () => {
     expectMatchesContract((await call(`/api/v1/users/${FIXTURE.userId}/profile`)).body, 'PublicUserProfile');
   });
 
+  it('PUT et GET /couriers/{id}/position → CourierPosition', async () => {
+    const put = await call(`/api/v1/couriers/${FIXTURE.courierId}/position`, { method: 'PUT', body: { latitude: 45.76, longitude: 4.83 } });
+    expectMatchesContract(put.body, 'CourierPosition');
+    expectMatchesContract((await call(`/api/v1/couriers/${FIXTURE.courierId}/position`)).body, 'CourierPosition');
+  });
+
   it('erreurs → ErrorResponse', async () => {
     const res = await call('/api/v1/orders/00000000-0000-4000-8000-000000000000');
     expect(Object.keys(res.body)).toEqual(['error']);

@@ -160,6 +160,31 @@ model IdempotencyKey {
   @@map("idempotency_keys")
 }
 
+/// Livreurs (étape 9, bonus).
+model Courier {
+  id        String   @id @default(uuid()) @db.Uuid
+  firstName String   @map("first_name") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  position CourierPosition?
+
+  @@map("couriers")
+}
+
+/// Dernière position connue d'un livreur : UNE ligne par livreur (la clé primaire est courier_id),
+/// remplacée à chaque envoi. La table ne grossit donc jamais avec le temps.
+model CourierPosition {
+  courierId      String   @id @map("courier_id") @db.Uuid
+  latitude       Float
+  longitude      Float
+  accuracyMeters Float?   @map("accuracy_meters")
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  courier Courier @relation(fields: [courierId], references: [id], onDelete: Cascade)
+
+  @@map("courier_positions")
+}
+
 /// Codes promotionnels (étape 7). `value` = pourcentage (1–100) ou montant fixe en centimes.
 model PromoCode {
   id           String       @id @default(uuid()) @db.Uuid

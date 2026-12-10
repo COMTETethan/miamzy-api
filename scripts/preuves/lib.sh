@@ -3,7 +3,7 @@ API="${API:-http://localhost:3000}"
 DEMO_RESTAURANT=a0000000-0000-4000-8000-000000000001
 DEMO_USER=b0000000-0000-4000-8000-000000000001
 export PGPASSWORD="${PGPASSWORD:-change-me}"
-PSQL="psql -h localhost -p 5440 -U miamzy miamzy"
+PSQL="${PSQL:-psql -h localhost -p 5440 -U miamzy miamzy}"
 
 header() { echo "# $1"; echo "# Généré le $(date -u +%Y-%m-%dT%H:%M:%SZ) par $0"; echo; }
 
