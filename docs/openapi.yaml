@@ -1,0 +1,515 @@
+openapi: 3.1.0
+info:
+  title: Miamzy API
+  version: 1.0.0
+  description: |
+    API REST de **Miamzy**, startup (fictive) de livraison de repas.
+
+    Conventions communes à toutes les routes :
+
+    - Toutes les routes métier sont versionnées sous `/api/v1`.
+    - **Montants** : entiers en **centimes d'euro** (EUR). `1250` = 12,50 €. Jamais de flottants.
+    - **Dates** : chaînes **ISO 8601 en UTC** (`2026-11-20T10:00:00.000Z`).
+    - **Identifiants** : UUID.
+    - **Erreurs** : toujours le même format `ErrorResponse` (voir composants).
+    - **Authentification** : aucune pour l'instant (prévue dans un futur bloc). L'utilisateur
+      qui commande est donc fourni dans le corps (`userId`).
+    - **Rate limiting** : 100 requêtes / 60 s par adresse IP sur `/api/v1/*`. Les en-têtes
+      `RateLimit-Limit`, `RateLimit-Remaining` et `RateLimit-Reset` sont renvoyés ; un dépassement
+      renvoie `429` avec `Retry-After`.
+servers:
+  - url: http://localhost:3000
+    description: Développement local
+tags:
+  - name: Orders
+    description: Commandes
+  - name: Payments
+    description: Paiements de commandes (idempotents)
+  - name: Users
+    description: Profils publics des utilisateurs
+
+paths:
+  /api/v1/orders:
+    get:
+      tags: [Orders]
+      operationId: listOrders
+      summary: Lister les commandes (paginé)
+      description: |
+        Pagination par numéro de page, réalisée **en base** (`LIMIT`/`OFFSET`).
+        Ordre déterministe : `createdAt` décroissant puis `id` décroissant.
+        `limit` vaut 20 par défaut ; toute valeur supérieure à 100 est **plafonnée à 100**
+        (pas d'erreur) et la valeur réellement appliquée est renvoyée dans `pagination.limit`.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Une page de commandes.
+          headers:
+            RateLimit-Limit: { $ref: '#/components/headers/RateLimit-Limit' }
+            RateLimit-Remaining: { $ref: '#/components/headers/RateLimit-Remaining' }
+            RateLimit-Reset: { $ref: '#/components/headers/RateLimit-Reset' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/v1/orders/{orderId}:
+    get:
+      tags: [Orders]
+      operationId: getOrder
+      summary: Consulter une commande
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+      responses:
+        '200':
+          description: La commande demandée, avec ses lignes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/v1/restaurants/{restaurantId}/orders:
+    post:
+      tags: [Orders]
+      operationId: createOrder
+      summary: Créer une commande dans un restaurant
+      description: |
+        Les prix sont **calculés côté serveur** à partir de la carte du restaurant : le client
+        n'envoie que des identifiants d'articles et des quantités. Chaque article doit appartenir
+        au restaurant de l'URL et être disponible.
+
+        `total = sous-total + frais de livraison du restaurant`.
+      parameters:
+        - $ref: '#/components/parameters/RestaurantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateOrderRequest' }
+            examples:
+              simple:
+                value:
+                  userId: 6f1c2a52-6d0b-4c38-9a8e-2f3b0f0a1d11
+                  items:
+                    - { menuItemId: 0b6e8f4c-2a39-4d6b-8c47-1a2b3c4d5e6f, quantity: 2 }
+      responses:
+        '201':
+          description: Commande créée (statut `PENDING`, en attente de paiement).
+          headers:
+            Location:
+              description: URL de la commande créée.
+              schema: { type: string, example: /api/v1/orders/2a4e7d3c-9a63-4b1e-8a55-0c1f3a9b7e21 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/v1/orders/{orderId}/payments:
+    post:
+      tags: [Payments]
+      operationId: payOrder
+      summary: Payer une commande (idempotent)
+      description: |
+        Le montant payé est **toujours** le `totalCents` de la commande, lu en base.
+
+        **Idempotence** : l'en-tête `Idempotency-Key` est obligatoire. La clé est générée par le
+        client (UUID v4 recommandé), rattachée à l'utilisateur propriétaire de la commande et à
+        l'opération « paiement », et stockée en PostgreSQL pendant **24 h** (contrainte UNIQUE).
+
+        - Même clé + même requête → **la même réponse** que le premier appel (même statut 201,
+          même corps, même identifiant de paiement), avec l'en-tête `Idempotent-Replayed: true`.
+          Aucun nouveau paiement n'est créé.
+        - Même clé + requête différente (autre commande ou autre moyen de paiement) → `409`.
+        - Nouvelle clé → nouvelle opération, soumise aux règles métier (une commande déjà payée
+          renvoie `409 ORDER_ALREADY_PAID`).
+        - Seules les réponses réussies sont mémorisées : une erreur métier n'est pas « figée »
+          et peut être retentée avec la même clé.
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePaymentRequest' }
+      responses:
+        '201':
+          description: Paiement accepté (ou rejeu d'un paiement déjà accepté avec la même clé).
+          headers:
+            Idempotent-Replayed:
+              description: Présent et égal à `true` si la réponse est un rejeu.
+              schema: { type: string, enum: ['true'] }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payment' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/v1/users/{userId}/profile:
+    get:
+      tags: [Users]
+      operationId: getUserProfile
+      summary: Consulter le profil public d'un utilisateur
+      description: |
+        Ne renvoie **jamais** l'e-mail, le téléphone ni le mot de passe (même haché).
+        La réponse est construite par liste blanche de champs (DTO) : une colonne ajoutée demain
+        à la table `users` n'est pas exposée automatiquement.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Profil public.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicUserProfile' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+components:
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Numéro de page (commence à 1).
+      schema: { type: integer, minimum: 1, default: 1 }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Taille de page. Défaut 20. Toute valeur > 100 est plafonnée à 100.
+      schema: { type: integer, minimum: 1, default: 20 }
+    OrderId:
+      name: orderId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RestaurantId:
+      name: restaurantId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Clé unique générée par le client pour cette tentative de paiement (8 à 255 caractères `[A-Za-z0-9_.:-]`, UUID v4 recommandé).
+      schema: { type: string, minLength: 8, maxLength: 255, pattern: '^[A-Za-z0-9_.:-]+$' }
+
+  headers:
+    RateLimit-Limit:
+      description: Nombre maximal de requêtes par fenêtre.
+      schema: { type: integer, example: 100 }
+    RateLimit-Remaining:
+      description: Requêtes restantes dans la fenêtre courante.
+      schema: { type: integer, example: 99 }
+    RateLimit-Reset:
+      description: Secondes avant la réinitialisation de la fenêtre.
+      schema: { type: integer, example: 42 }
+    Retry-After:
+      description: Secondes à attendre avant de réessayer.
+      schema: { type: integer, example: 42 }
+
+  schemas:
+    Cents:
+      type: integer
+      minimum: 0
+      description: Montant en centimes d'euro.
+      example: 1250
+    Currency:
+      type: string
+      enum: [EUR]
+    OrderStatus:
+      type: string
+      enum: [PENDING, PAID, DELIVERED, CANCELLED]
+      description: |
+        `PENDING` créée, en attente de paiement · `PAID` payée · `DELIVERED` livrée ·
+        `CANCELLED` annulée (non payable).
+    PaymentMethod:
+      type: string
+      enum: [CARD, PAYPAL, MEAL_VOUCHER]
+
+    RestaurantRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: Le Petit Bistrot }
+
+    UserRef:
+      type: object
+      description: Référence publique minimale à un utilisateur (jamais l'utilisateur complet).
+      required: [id, displayName]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string, example: Camille D. }
+
+    OrderItem:
+      type: object
+      required: [id, menuItemId, name, unitPriceCents, quantity, lineTotalCents]
+      properties:
+        id: { type: string, format: uuid }
+        menuItemId: { type: string, format: uuid }
+        name: { type: string, description: Nom de l'article au moment de la commande., example: Burger maison }
+        unitPriceCents: { $ref: '#/components/schemas/Cents' }
+        quantity: { type: integer, minimum: 1, maximum: 50, example: 2 }
+        lineTotalCents: { $ref: '#/components/schemas/Cents' }
+
+    OrderSummary:
+      type: object
+      required: [id, status, restaurant, user, itemsCount, subtotalCents, deliveryFeeCents, totalCents, currency, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        restaurant: { $ref: '#/components/schemas/RestaurantRef' }
+        user: { $ref: '#/components/schemas/UserRef' }
+        itemsCount: { type: integer, description: Nombre de lignes de la commande., example: 3 }
+        subtotalCents: { $ref: '#/components/schemas/Cents' }
+        deliveryFeeCents: { $ref: '#/components/schemas/Cents' }
+        totalCents: { $ref: '#/components/schemas/Cents' }
+        currency: { $ref: '#/components/schemas/Currency' }
+        createdAt: { type: string, format: date-time }
+
+    Order:
+      type: object
+      required: [id, status, restaurant, user, items, subtotalCents, deliveryFeeCents, totalCents, currency, createdAt, paidAt]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        restaurant: { $ref: '#/components/schemas/RestaurantRef' }
+        user: { $ref: '#/components/schemas/UserRef' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OrderItem' }
+        subtotalCents: { $ref: '#/components/schemas/Cents' }
+        deliveryFeeCents: { $ref: '#/components/schemas/Cents' }
+        totalCents: { $ref: '#/components/schemas/Cents' }
+        currency: { $ref: '#/components/schemas/Currency' }
+        createdAt: { type: string, format: date-time }
+        paidAt: { type: [string, 'null'], format: date-time }
+
+    Pagination:
+      type: object
+      required: [page, limit, total, totalPages]
+      properties:
+        page: { type: integer, example: 1 }
+        limit: { type: integer, description: Taille de page réellement appliquée (après plafonnement)., example: 20 }
+        total: { type: integer, description: Nombre total de commandes (COUNT en base)., example: 5000 }
+        totalPages: { type: integer, example: 250 }
+
+    OrderPage:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/OrderSummary' }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+
+    CreateOrderRequest:
+      type: object
+      required: [userId, items]
+      additionalProperties: false
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: Utilisateur qui commande (temporaire, en attendant l'authentification).
+        items:
+          type: array
+          description: Panier. Ne doit pas être vide (sinon `422 EMPTY_CART`). Pas de doublon de `menuItemId`.
+          maxItems: 50
+          items:
+            type: object
+            required: [menuItemId, quantity]
+            additionalProperties: false
+            properties:
+              menuItemId: { type: string, format: uuid }
+              quantity: { type: integer, minimum: 1, maximum: 50 }
+
+    CreatePaymentRequest:
+      type: object
+      required: [method]
+      additionalProperties: false
+      properties:
+        method: { $ref: '#/components/schemas/PaymentMethod' }
+
+    Payment:
+      type: object
+      required: [id, orderId, amountCents, currency, method, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        orderId: { type: string, format: uuid }
+        amountCents: { $ref: '#/components/schemas/Cents' }
+        currency: { $ref: '#/components/schemas/Currency' }
+        method: { $ref: '#/components/schemas/PaymentMethod' }
+        status: { type: string, enum: [SUCCEEDED] }
+        createdAt: { type: string, format: date-time }
+
+    PublicUserProfile:
+      type: object
+      description: Profil public. Liste blanche stricte — aucun champ sensible.
+      required: [id, firstName, displayName, memberSince, ordersCount]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        firstName: { type: string, example: Camille }
+        displayName: { type: string, example: Camille D. }
+        memberSince: { type: string, format: date-time }
+        ordersCount: { type: integer, example: 12 }
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details, timestamp, path]
+          properties:
+            code:
+              type: string
+              description: Code machine stable (voir tableau des erreurs dans le README).
+              example: ORDER_NOT_FOUND
+            message:
+              type: string
+              description: Message lisible expliquant quoi corriger.
+              example: La commande demandée est introuvable.
+            details:
+              description: Informations complémentaires (ex. champs invalides) ou `null`.
+              oneOf:
+                - type: 'null'
+                - type: object
+                - type: array
+            timestamp: { type: string, format: date-time }
+            path: { type: string, example: /api/v1/orders/2a4e7d3c-9a63-4b1e-8a55-0c1f3a9b7e21 }
+
+  responses:
+    BadRequest:
+      description: |
+        Requête invalide : `VALIDATION_ERROR` (paramètre, corps ou en-tête invalide),
+        `INVALID_JSON` (JSON illisible), `IDEMPOTENCY_KEY_MISSING`, `IDEMPOTENCY_KEY_INVALID`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          examples:
+            validation:
+              value:
+                error:
+                  code: VALIDATION_ERROR
+                  message: La requête contient des données invalides.
+                  details: [{ location: body, path: items.0.quantity, message: Too small, expected number to be >=1 }]
+                  timestamp: '2026-11-20T10:00:00.000Z'
+                  path: /api/v1/restaurants/0b6e8f4c-2a39-4d6b-8c47-1a2b3c4d5e6f/orders
+            invalidJson:
+              value:
+                error:
+                  code: INVALID_JSON
+                  message: Le corps de la requête n'est pas un JSON valide.
+                  details: null
+                  timestamp: '2026-11-20T10:00:00.000Z'
+                  path: /api/v1/restaurants/0b6e8f4c-2a39-4d6b-8c47-1a2b3c4d5e6f/orders
+            missingKey:
+              value:
+                error:
+                  code: IDEMPOTENCY_KEY_MISSING
+                  message: "L'en-tête Idempotency-Key est obligatoire pour payer une commande."
+                  details: null
+                  timestamp: '2026-11-20T10:00:00.000Z'
+                  path: /api/v1/orders/2a4e7d3c-9a63-4b1e-8a55-0c1f3a9b7e21/payments
+    NotFound:
+      description: Ressource inexistante (`ORDER_NOT_FOUND`, `RESTAURANT_NOT_FOUND`, `USER_NOT_FOUND`, `ROUTE_NOT_FOUND`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error:
+              code: ORDER_NOT_FOUND
+              message: La commande demandée est introuvable.
+              details: null
+              timestamp: '2026-11-20T10:00:00.000Z'
+              path: /api/v1/orders/00000000-0000-4000-8000-000000000000
+    Conflict:
+      description: |
+        Conflit : `IDEMPOTENCY_KEY_REUSED` (même clé, contenu différent) ou `ORDER_ALREADY_PAID`
+        (nouvelle clé sur une commande déjà payée).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error:
+              code: IDEMPOTENCY_KEY_REUSED
+              message: Cette clé d'idempotence a déjà été utilisée avec une requête différente.
+              details: null
+              timestamp: '2026-11-20T10:00:00.000Z'
+              path: /api/v1/orders/2a4e7d3c-9a63-4b1e-8a55-0c1f3a9b7e21/payments
+    UnsupportedMediaType:
+      description: Le corps doit être envoyé en `application/json` (`UNSUPPORTED_MEDIA_TYPE`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    UnprocessableEntity:
+      description: |
+        Requête bien formée mais refusée par les règles métier : `EMPTY_CART`, `UNKNOWN_USER`,
+        `MENU_ITEM_NOT_IN_RESTAURANT`, `MENU_ITEM_UNAVAILABLE`, `ORDER_NOT_PAYABLE`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error:
+              code: EMPTY_CART
+              message: "Le panier est vide : ajoutez au moins un article dans « items »."
+              details: null
+              timestamp: '2026-11-20T10:00:00.000Z'
+              path: /api/v1/restaurants/0b6e8f4c-2a39-4d6b-8c47-1a2b3c4d5e6f/orders
+    TooManyRequests:
+      description: Trop de requêtes pour cette adresse IP (`RATE_LIMIT_EXCEEDED`).
+      headers:
+        Retry-After: { $ref: '#/components/headers/Retry-After' }
+        RateLimit-Limit: { $ref: '#/components/headers/RateLimit-Limit' }
+        RateLimit-Remaining: { $ref: '#/components/headers/RateLimit-Remaining' }
+        RateLimit-Reset: { $ref: '#/components/headers/RateLimit-Reset' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error:
+              code: RATE_LIMIT_EXCEEDED
+              message: Trop de requêtes. Réessayez dans 42 secondes.
+              details: { limit: 100, windowSeconds: 60, retryAfterSeconds: 42 }
+              timestamp: '2026-11-20T10:00:00.000Z'
+              path: /api/v1/orders
+    InternalError:
+      description: Erreur interne inattendue (`INTERNAL_ERROR`). Aucun détail technique n'est exposé.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error:
+              code: INTERNAL_ERROR
+              message: Une erreur interne est survenue.
+              details: null
+              timestamp: '2026-11-20T10:00:00.000Z'
+              path: /api/v1/orders
