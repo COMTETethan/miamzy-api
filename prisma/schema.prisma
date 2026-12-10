@@ -1,0 +1,128 @@
+// Schéma de la base Miamzy.
+// Conventions : montants en centimes (Int), dates en timestamptz (UTC), identifiants UUID.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CARD
+  PAYPAL
+  MEAL_VOUCHER
+}
+
+enum PaymentStatus {
+  SUCCEEDED
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  firstName    String   @map("first_name") @db.VarChar(100)
+  lastName     String   @map("last_name") @db.VarChar(100)
+  // Données sensibles : ne doivent JAMAIS sortir de l'API.
+  email        String   @unique @db.VarChar(255)
+  phone        String   @db.VarChar(30)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  orders Order[]
+
+  @@map("users")
+}
+
+model Restaurant {
+  id               String   @id @default(uuid()) @db.Uuid
+  name             String   @db.VarChar(150)
+  city             String   @db.VarChar(100)
+  deliveryFeeCents Int      @default(0) @map("delivery_fee_cents")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  menuItems MenuItem[]
+  orders    Order[]
+
+  @@map("restaurants")
+}
+
+model MenuItem {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @map("restaurant_id") @db.Uuid
+  name         String   @db.VarChar(150)
+  priceCents   Int      @map("price_cents")
+  isAvailable  Boolean  @default(true) @map("is_available")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+
+  @@index([restaurantId])
+  @@map("menu_items")
+}
+
+model Order {
+  id               String      @id @default(uuid()) @db.Uuid
+  userId           String      @map("user_id") @db.Uuid
+  restaurantId     String      @map("restaurant_id") @db.Uuid
+  status           OrderStatus @default(PENDING)
+  subtotalCents    Int         @map("subtotal_cents")
+  deliveryFeeCents Int         @map("delivery_fee_cents")
+  totalCents       Int         @map("total_cents")
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  paidAt           DateTime?   @map("paid_at") @db.Timestamptz(3)
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
+  items      OrderItem[]
+  payment    Payment?
+
+  // Index composite pour la pagination déterministe (ORDER BY created_at DESC, id DESC).
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
+  @@index([userId])
+  @@index([restaurantId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id             String @id @default(uuid()) @db.Uuid
+  orderId        String @map("order_id") @db.Uuid
+  menuItemId     String @map("menu_item_id") @db.Uuid
+  // Instantané du nom et du prix au moment de la commande (la carte peut changer ensuite).
+  name           String @db.VarChar(150)
+  unitPriceCents Int    @map("unit_price_cents")
+  quantity       Int
+  lineTotalCents Int    @map("line_total_cents")
+
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, menuItemId])
+  @@index([menuItemId])
+  @@map("order_items")
+}
+
+model Payment {
+  id          String        @id @default(uuid()) @db.Uuid
+  // UNIQUE : une commande ne peut avoir qu'un seul paiement réussi.
+  orderId     String        @unique @map("order_id") @db.Uuid
+  amountCents Int           @map("amount_cents")
+  method      PaymentMethod
+  status      PaymentStatus @default(SUCCEEDED)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@map("payments")
+}
