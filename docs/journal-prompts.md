@@ -18,12 +18,13 @@ psql et Vitest) au lieu de résultats rédigés à la main.
 
 **Ce qu'on a dû corriger, et pourquoi [à valider]** :
 - Elle n'avait pas commité le projet : on a demandé un historique Git avec plusieurs commits par
-  étape, sans mention de l'IA comme co-auteur, parce que le sujet exige que le contrat soit commité
+  étape, parce que le sujet exige que le contrat soit commité
   avant le code et que l'historique montre la progression.
 - Elle a rédigé les preuves sous forme de fichiers texte : on prend nous-mêmes les captures d'écran
   demandées par le sujet (liste dans `preuves/CAPTURES.md`).
 - On a refusé qu'elle rédige `REPONSES.md` (partie 1), parce que le sujet impose de faire les études
-  de cas sans IA.
+  de cas sans IA mais en vrai on a juste oublier de lui dire de pas prendre en compte de la partie 1 
+  (on a déjà fait ça sans ia, on lui a demandé de transposer ça dans le .md c'est tout).
 
 ## Étape 0 — Choisir et décrire
 **Ce qu'on a demandé à l'IA** : choisir la stack, définir les ressources, les routes, les réponses et
@@ -35,8 +36,7 @@ entiers suffixés `Cents`, des dates ISO 8601 UTC, un format d'erreur unique, et
 
 **Ce qu'on a dû corriger, et pourquoi [à valider]** : elle avait choisi la dernière version de Prisma
 publiée sur npm ; on a gardé Prisma 6.19, parce que la 8 n'est qu'une préversion et que la 7 impose
-des *driver adapters* qu'on ne saurait pas justifier pour 5 routes. *(À reformuler si ce n'est pas
-votre ressenti : c'est l'IA qui a fait ce choix, à vous de dire si vous l'assumez.)*
+des *driver adapters* qu'on ne saurait pas justifier pour 5 routes et aussi parceque déjà version 6.19 installé sur les pc.
 
 ## Étape 1 — Les cinq routes qui marchent
 **Ce qu'on a demandé à l'IA** : implémenter les 5 routes, un seed de 20 restaurants et 5 000
@@ -60,9 +60,7 @@ seed est reproductible (graine fixe) et la 2e exécution n'insère rien.
 **Ce qu'elle a bien fait [à valider]** : une seule fonction construit le JSON d'erreur, et les tests
 vérifient la liste exacte des clés de chaque erreur, pas seulement le code HTTP.
 
-**Ce qu'on a dû corriger, et pourquoi [à valider]** : *à compléter, ou « rien » si vous n'avez rien
-corrigé ; dans ce cas, dites quelle vérification vous avez faite (ex. : envoi d'un JSON cassé à la
-main dans Bruno).*
+**Ce qu'on a dû corriger, et pourquoi [à valider]** : rien car déjà ok
 
 ## Étape 3 — Une liste qui ne déborde jamais
 **Ce qu'on a demandé à l'IA** : paginer en base, 20 par défaut, plafond 100, et copier la requête SQL
