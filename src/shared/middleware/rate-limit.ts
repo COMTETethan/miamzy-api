@@ -25,6 +25,8 @@ export interface RateLimitOptions {
   keyPrefix?: string;
   /** Identifiant compté (défaut : l'adresse IP). Permet de limiter par livreur, par utilisateur, etc. */
   identify?: (c: Context) => string;
+  /** Faux pour un limiteur « filet » placé derrière un autre : seul le limiteur principal informe le client. */
+  exposeHeaders?: boolean;
 }
 
 /** IP du client : X-Forwarded-For seulement derrière un proxy de confiance, sinon l'adresse TCP. */
@@ -42,7 +44,7 @@ export function clientIp(c: Context, trustProxy: boolean): string {
 }
 
 export function rateLimit(options: RateLimitOptions): MiddlewareHandler {
-  const { redis, max, windowSeconds, trustProxy, keyPrefix = 'ratelimit', identify } = options;
+  const { redis, max, windowSeconds, trustProxy, keyPrefix = 'ratelimit', identify, exposeHeaders = true } = options;
   const windowMs = windowSeconds * 1000;
 
   return async (c, next) => {
@@ -58,9 +60,11 @@ export function rateLimit(options: RateLimitOptions): MiddlewareHandler {
     }
 
     const resetSeconds = Math.max(1, Math.ceil(ttlMs / 1000));
-    c.header('RateLimit-Limit', String(max));
-    c.header('RateLimit-Remaining', String(Math.max(0, max - count)));
-    c.header('RateLimit-Reset', String(resetSeconds));
+    if (exposeHeaders) {
+      c.header('RateLimit-Limit', String(max));
+      c.header('RateLimit-Remaining', String(Math.max(0, max - count)));
+      c.header('RateLimit-Reset', String(resetSeconds));
+    }
 
     if (count > max) {
       c.header('Retry-After', String(resetSeconds));

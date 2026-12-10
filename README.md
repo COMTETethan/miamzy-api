@@ -275,7 +275,7 @@ docker compose up -d postgres redis
 npm test
 ```
 
-52 tests Vitest sur une base PostgreSQL de test isolée (`miamzy_test`) et une base Redis isolée (n° 15).
+62 tests Vitest sur une base PostgreSQL de test isolée (`miamzy_test`) et une base Redis isolée (n° 15).
 Détails, isolation et sabotage contrôlé : [`docs/tests.md`](docs/tests.md).
 
 ```bash

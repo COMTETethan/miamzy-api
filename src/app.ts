@@ -65,6 +65,7 @@ export function createApp(options: AppOptions = {}) {
         windowSeconds: env.COURIER_RATE_LIMIT_WINDOW_SECONDS,
         trustProxy: env.TRUST_PROXY,
         keyPrefix: 'ratelimit:courier-ip',
+        exposeHeaders: false, // les en-têtes RateLimit-* décrivent la limite PAR LIVREUR, la seule qui compte pour lui
         ...options.courierIpRateLimit,
       }),
       bodyLimit100k(),
