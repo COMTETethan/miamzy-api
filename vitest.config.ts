@@ -7,7 +7,8 @@ try {
 }
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
-if (!testDatabaseUrl) throw new Error('TEST_DATABASE_URL est obligatoire pour lancer les tests.');
+const testRedisUrl = process.env.TEST_REDIS_URL;
+if (!testDatabaseUrl || !testRedisUrl) throw new Error('TEST_DATABASE_URL et TEST_REDIS_URL sont obligatoires pour lancer les tests.');
 if (testDatabaseUrl === process.env.DATABASE_URL) throw new Error('La base de test doit être différente de la base de développement.');
 
 export default defineConfig({
@@ -23,6 +24,10 @@ export default defineConfig({
       NODE_ENV: 'test',
       LOG_LEVEL: 'silent',
       DATABASE_URL: testDatabaseUrl,
+      REDIS_URL: testRedisUrl,
+      TRUST_PROXY: 'true',
+      RATE_LIMIT_MAX: '1000',
+      RATE_LIMIT_WINDOW_SECONDS: '60',
     },
   },
 });

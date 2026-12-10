@@ -62,3 +62,10 @@ export async function seedOrders(count: number): Promise<void> {
     data: orders.map((o) => ({ orderId: o.id, menuItemId: FIXTURE.burgerId, name: 'Burger', unitPriceCents: 1290, quantity: 1, lineTotalCents: 1290 })),
   });
 }
+
+/** Vide la base Redis de TEST (compteurs de rate limiting). */
+export async function resetRedis(): Promise<void> {
+  const { redis } = await import('../../src/shared/redis.js');
+  if (!process.env.REDIS_URL?.endsWith('/15')) throw new Error('resetRedis refuse de tourner hors base Redis de test');
+  await redis.flushdb();
+}
