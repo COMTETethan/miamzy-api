@@ -27,6 +27,11 @@ enum PaymentStatus {
   SUCCEEDED
 }
 
+enum DiscountType {
+  PERCENTAGE
+  FIXED_AMOUNT
+}
+
 model User {
   id           String   @id @default(uuid()) @db.Uuid
   firstName    String   @map("first_name") @db.VarChar(100)
@@ -80,6 +85,9 @@ model Order {
   subtotalCents    Int         @map("subtotal_cents")
   deliveryFeeCents Int         @map("delivery_fee_cents")
   totalCents       Int         @map("total_cents")
+  // Étape 7 (ajout rétrocompatible) : réduction appliquée et code promo utilisé.
+  discountCents    Int         @default(0) @map("discount_cents")
+  promoCodeId      String?     @map("promo_code_id") @db.Uuid
   createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
   paidAt           DateTime?   @map("paid_at") @db.Timestamptz(3)
@@ -88,11 +96,13 @@ model Order {
   restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
   items      OrderItem[]
   payment    Payment?
+  promoCode  PromoCode?  @relation(fields: [promoCodeId], references: [id], onDelete: Restrict)
 
   // Index composite pour la pagination déterministe (ORDER BY created_at DESC, id DESC).
   @@index([createdAt(sort: Desc), id(sort: Desc)])
   @@index([userId])
   @@index([restaurantId])
+  @@index([promoCodeId])
   @@map("orders")
 }
 
@@ -148,4 +158,20 @@ model IdempotencyKey {
   @@unique([userId, scope, key])
   @@index([expiresAt])
   @@map("idempotency_keys")
+}
+
+/// Codes promotionnels (étape 7). `value` = pourcentage (1–100) ou montant fixe en centimes.
+model PromoCode {
+  id           String       @id @default(uuid()) @db.Uuid
+  // Stocké en MAJUSCULES ; la saisie client est normalisée (insensible à la casse).
+  code         String       @unique @db.VarChar(32)
+  discountType DiscountType @map("discount_type")
+  value        Int
+  expiresAt    DateTime     @map("expires_at") @db.Timestamptz(3)
+  isActive     Boolean      @default(true) @map("is_active")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  orders Order[]
+
+  @@map("promo_codes")
 }

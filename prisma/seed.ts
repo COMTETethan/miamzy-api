@@ -29,6 +29,15 @@ const CUISINES: Record<string, [string, number][]> = {
   Français: [['Bœuf bourguignon', 1690], ['Croque-monsieur', 890], ['Quiche lorraine', 950], ['Salade de chèvre chaud', 1190], ['Crème brûlée', 650], ['Tarte Tatin', 690], ['Soupe à l’oignon', 790]],
 };
 
+// Codes promo de démonstration (étape 7) : un de chaque cas.
+const PROMO_CODES: Prisma.PromoCodeCreateManyInput[] = [
+  { id: 'c0000000-0000-4000-8000-000000000001', code: 'BIENVENUE10', discountType: 'PERCENTAGE', value: 10, expiresAt: new Date('2027-12-31T23:59:59.000Z') },
+  { id: 'c0000000-0000-4000-8000-000000000002', code: 'MIAM5', discountType: 'FIXED_AMOUNT', value: 500, expiresAt: new Date('2027-12-31T23:59:59.000Z') },
+  { id: 'c0000000-0000-4000-8000-000000000003', code: 'GROSLOT', discountType: 'FIXED_AMOUNT', value: 100_000, expiresAt: new Date('2027-12-31T23:59:59.000Z') },
+  { id: 'c0000000-0000-4000-8000-000000000004', code: 'NOEL2025', discountType: 'PERCENTAGE', value: 20, expiresAt: new Date('2025-12-26T00:00:00.000Z') },
+  { id: 'c0000000-0000-4000-8000-000000000005', code: 'SUSPENDU', discountType: 'PERCENTAGE', value: 15, expiresAt: new Date('2027-12-31T23:59:59.000Z'), isActive: false },
+];
+
 const CITIES = ['Paris', 'Lyon', 'Bordeaux', 'Lille', 'Nantes', 'Toulouse', 'Marseille', 'Rennes'];
 const METHODS: PaymentMethod[] = ['CARD', 'CARD', 'CARD', 'PAYPAL', 'MEAL_VOUCHER'];
 
@@ -143,6 +152,7 @@ async function main() {
   await insertInChunks('orders', orders, (c) => prisma.order.createMany({ data: c, skipDuplicates: true }));
   await insertInChunks('order_items', items, (c) => prisma.orderItem.createMany({ data: c, skipDuplicates: true }));
   await insertInChunks('payments', payments, (c) => prisma.payment.createMany({ data: c, skipDuplicates: true }));
+  await insertInChunks('promo_codes', PROMO_CODES, (c) => prisma.promoCode.createMany({ data: c, skipDuplicates: true }));
   console.log(`Démo : restaurant ${SEED.demoRestaurantId}, utilisateur ${SEED.demoUserId}`);
 }
 
