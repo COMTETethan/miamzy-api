@@ -1,0 +1,84 @@
+# Étape 3 — pagination des commandes
+# Généré le 2026-11-20T10:48:48Z par ./scripts/preuves/etape-3.sh
+
+## 1. Sans paramètre : une seule page (20), pas 5 000 commandes
+$ curl http://localhost:3000/api/v1/orders 
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "nbElements": 20,
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 5001,
+    "totalPages": 251
+  },
+  "premierId": "f0651aa1-c9f4-405a-a3da-3720a6c79e83",
+  "dernierId": "3423edf7-ae1b-459b-84c9-63aadf5a989a"
+}
+
+
+## 2. Page suivante
+$ curl http://localhost:3000/api/v1/orders\?page=2 
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "nbElements": 20,
+  "pagination": {
+    "page": 2,
+    "limit": 20,
+    "total": 5001,
+    "totalPages": 251
+  },
+  "premierId": "0f60a9ef-688d-4fca-94f2-ebc736e37bae",
+  "dernierId": "a8aab301-e3d7-4c14-a08f-773cf726c85b"
+}
+
+
+## 3. Demande de 100 000 éléments → plafonnée à 100
+$ curl http://localhost:3000/api/v1/orders\?limit=100000 
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "nbElements": 100,
+  "pagination": {
+    "page": 1,
+    "limit": 100,
+    "total": 5001,
+    "totalPages": 51
+  },
+  "premierId": "f0651aa1-c9f4-405a-a3da-3720a6c79e83",
+  "dernierId": "0f29b963-7918-4e0e-a382-3a21067e6886"
+}
+
+
+## 4. SQL réellement envoyé à PostgreSQL par l'appel n°3 (extrait des logs de l'API, LOG_LEVEL=debug)
+-- (1 ms)
+SELECT COUNT(*) AS "_count$_all" FROM (SELECT "public"."orders"."id" FROM "public"."orders" WHERE 1=1 OFFSET $1) AS "sub"
+
+-- (1 ms)
+SELECT "public"."orders"."id", "public"."orders"."status"::text, "public"."orders"."subtotal_cents", "public"."orders"."delivery_fee_cents", "public"."orders"."total_cents", "public"."orders"."created_at", "public"."orders"."restaurant_id", "public"."orders"."user_id" FROM "public"."orders" WHERE 1=1 ORDER BY "public"."orders"."created_at" DESC, "public"."orders"."id" DESC LIMIT $1 OFFSET $2
+
+-- (2 ms)
+SELECT "public"."restaurants"."id", "public"."restaurants"."name" FROM "public"."restaurants" WHERE "public"."restaurants"."id" IN ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) OFFSET $21
+
+-- (0 ms)
+SELECT "public"."users"."id", "public"."users"."first_name", "public"."users"."last_name" FROM "public"."users" WHERE "public"."users"."id" IN ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43) OFFSET $44
+
+-- (1 ms)
+SELECT COUNT(*) AS "_count$_all", "public"."order_items"."order_id" FROM "public"."order_items" WHERE "public"."order_items"."order_id" IN ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$44,$45,$46,$47,$48,$49,$50,$51,$52,$53,$54,$55,$56,$57,$58,$59,$60,$61,$62,$63,$64,$65,$66,$67,$68,$69,$70,$71,$72,$73,$74,$75,$76,$77,$78,$79,$80,$81,$82,$83,$84,$85,$86,$87,$88,$89,$90,$91,$92,$93,$94,$95,$96,$97,$98,$99,$100) GROUP BY "public"."order_items"."order_id" OFFSET $101
+
+## 5. Plan d'exécution PostgreSQL de la requête de page (limit=100, page 2) : index utilisé, 100 lignes lues
+$ psql -c "EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF) SELECT id, status, subtotal_cents, delivery_fee_cents, total_cents, created_at, restaurant_id, user_id FROM orders ORDER BY created_at DESC, id DESC LIMIT 100 OFFSET 100"
+                                     QUERY PLAN                                      
+-------------------------------------------------------------------------------------
+ Limit (actual rows=100 loops=1)
+   ->  Index Scan using orders_created_at_id_idx on orders (actual rows=200 loops=1)
+ Planning Time: 0.988 ms
+ Execution Time: 0.215 ms
+(4 rows)
+
+
