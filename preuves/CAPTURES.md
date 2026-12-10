@@ -24,9 +24,12 @@ read -r I1 I2 <<< "$($PSQL -Atc "SELECT string_agg(id::text,' ') FROM (SELECT id
 
 ## Liste
 
+✅ = capture déjà prise et rangée dans ce dossier (5 sur la liste au 10/12).
+
 | # | Fichier | Ce que la capture doit montrer | Comment |
 |---|---------|--------------------------------|---------|
-| 0.1 | `etape-0/capture-contrat.png` | Le contrat dans Swagger UI : les 5 routes visibles | Navigateur sur <http://localhost:3000/docs> |
+| 0.1 | ✅ [`etape-0/capture-contrat.png`](etape-0/capture-contrat.png) | Le contrat dans Swagger UI : les 5 routes visibles | Navigateur sur <http://localhost:3000/docs> |
+| 0.1b | ✅ [`etape-0/capture-contrat-routes.png`](etape-0/capture-contrat-routes.png) | Les 5 routes regroupées par ressource (Orders, Payments, Users) | Swagger, sous l'en-tête |
 | 0.2 | `etape-0/capture-contrat-erreurs.png` | Une route dépliée avec ses réponses 400/404/409/422/429/500 et le schéma `ErrorResponse` | Swagger : déplier `POST /orders/{orderId}/payments` |
 | 1.1 | `etape-1/capture-liste.png` | `GET /api/v1/orders` → 200, 20 éléments, `pagination.total` ≈ 5000 | `curl -s -i $API/api/v1/orders \| head -20` puis `curl -s $API/api/v1/orders \| jq '{n: (.data\|length), pagination}'` |
 | 1.2 | `etape-1/capture-detail.png` | `GET /api/v1/orders/{id}` → 200 avec les lignes | `curl -s -i $API/api/v1/orders/$($PSQL -Atc "SELECT id FROM orders LIMIT 1")` |
@@ -34,16 +37,17 @@ read -r I1 I2 <<< "$($PSQL -Atc "SELECT string_agg(id::text,' ') FROM (SELECT id
 | 1.4 | `etape-1/capture-paiement.png` | `POST /orders/{id}/payments` → 201 | Payer la commande créée en 1.3 (voir 4.1) |
 | 1.5 | `etape-1/capture-profil.png` | `GET /users/{id}/profile` → 200 | `curl -s -i $API/api/v1/users/$U/profile` |
 | 1.6 | `etape-1/capture-base.png` | 20 restaurants et 5 000+ commandes dans PostgreSQL | `$PSQL -c "SELECT (SELECT count(*) FROM restaurants) restaurants, (SELECT count(*) FROM orders) orders"` |
-| 2.1 | `etape-2/capture-404.png` | Commande inexistante → 404 `ORDER_NOT_FOUND` | `curl -s -i $API/api/v1/orders/00000000-0000-4000-8000-000000000000` |
+| 2.1 | ✅ [`etape-2/capture-404.png`](etape-2/capture-404.png) | Commande inexistante → 404 `ORDER_NOT_FOUND` | `curl -s -i $API/api/v1/orders/00000000-0000-4000-8000-000000000000` |
 | 2.2 | `etape-2/capture-panier-vide.png` | Panier vide → 422 `EMPTY_CART`, message explicite | `curl -s -i -X POST $API/api/v1/restaurants/$R/orders -H 'Content-Type: application/json' -d "{\"userId\":\"$U\",\"items\":[]}"` |
 | 2.3 | `etape-2/capture-json-illisible.png` | JSON cassé → 400 `INVALID_JSON` (pas 500) | `curl -s -i -X POST $API/api/v1/restaurants/$R/orders -H 'Content-Type: application/json' -d '{"userId": oops'` |
-| 3.1 | `etape-3/capture-100000.png` | `?limit=100000` → 100 éléments, `pagination.limit = 100` | `curl -s "$API/api/v1/orders?limit=100000" \| jq '{nbElements: (.data\|length), pagination}'` |
+| 3.1 | ✅ [`etape-3/capture-100000.png`](etape-3/capture-100000.png) | `?limit=100000` → 100 éléments, `pagination.limit = 100` | `curl -s "$API/api/v1/orders?limit=100000" \| jq '{nbElements: (.data\|length), pagination}'` |
 | 3.2 | `etape-3/capture-page-2.png` | La page suivante (`page: 2`) | `curl -s "$API/api/v1/orders?page=2" \| jq '{nbElements: (.data\|length), pagination}'` |
 | 3.3 | `etape-3/capture-explain.png` *(facultatif)* | `EXPLAIN ANALYZE` : `Limit (actual rows=100)` + `Index Scan` | `$PSQL -c "EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF) SELECT id FROM orders ORDER BY created_at DESC, id DESC LIMIT 100 OFFSET 100"` |
 | 4.1 | `etape-4/capture-trois-envois.png` | **Les 3 réponses côte à côte**, identiques (même `id` de paiement) | Créer une commande (1.3), puis `KEY=$(uuidgen)` et 3 fois : `curl -s -i -X POST $API/api/v1/orders/$ORDER/payments -H "Idempotency-Key: $KEY" -H 'Content-Type: application/json' -d '{"method":"CARD"}'` |
 | 4.2 | `etape-4/capture-table-payments.png` | **Le contenu de la table `payments`** : une seule ligne pour la commande | `$PSQL -c "SELECT id, order_id, amount_cents, method FROM payments WHERE order_id='$ORDER'"` |
 | 4.3 | `etape-4/capture-nouvelle-cle.png` | Nouvelle clé sur une autre commande → nouveau paiement (201, autre `id`) | Même commande qu'en 4.1 mais sur une 2e commande créée, avec `$(uuidgen)` |
 | 4.4 | `etape-4/capture-sans-cle.png` | Sans en-tête → 400 `IDEMPOTENCY_KEY_MISSING` | La commande 4.1 sans `-H "Idempotency-Key: …"` |
+| 4.4b | ✅ [`etape-4/capture-commande-deja-payee.png`](etape-4/capture-commande-deja-payee.png) | Nouvelle clé sur une commande déjà payée → 409 `ORDER_ALREADY_PAID` (Swagger) | Swagger : `POST /orders/{id}/payments` avec une nouvelle clé |
 | 4.5 | `etape-4/capture-cle-reutilisee.png` *(facultatif)* | Même clé, `"method":"PAYPAL"` → 409 `IDEMPOTENCY_KEY_REUSED` | Commande 4.1 avec `-d '{"method":"PAYPAL"}'` |
 | 5.1 | `etape-5/capture-profil-et-colonnes.png` | **La réponse du profil à côté de la liste des colonnes** de `users` (email, phone, password_hash présents en base, absents de la réponse) | Deux terminaux côte à côte : `curl -s $API/api/v1/users/$U/profile \| jq` et `$PSQL -c "\d users"` |
 | 5.2 | `etape-5/capture-commande-sans-user.png` | Dans une commande, `user` = `{ id, displayName }` seulement | `curl -s $API/api/v1/orders/$ORDER \| jq '{id, user}'` |
