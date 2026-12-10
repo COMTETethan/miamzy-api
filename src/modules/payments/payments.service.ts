@@ -1,5 +1,6 @@
-import type { Tx } from '../../shared/db/prisma.js';
+import { prisma, type Tx } from '../../shared/db/prisma.js';
 import { conflict, notFound, unprocessable } from '../../shared/errors/app-error.js';
+import { fingerprint, runIdempotent, type StoredResponse } from './idempotency.js';
 import { paymentsRepository } from './payments.repository.js';
 import type { CreatePaymentInput } from './payments.schema.js';
 
@@ -38,4 +39,21 @@ export async function payOrderInTx(tx: Tx, orderId: string, input: CreatePayment
     status: payment.status,
     createdAt: payment.createdAt.toISOString(),
   };
+}
+
+export const PAYMENT_SCOPE = 'payment:create';
+
+/**
+ * Paiement idempotent : la clé est rattachée à l'utilisateur propriétaire de la commande et à
+ * l'opération « paiement ». Même clé + même requête ⇒ même réponse, un seul paiement en base.
+ */
+export async function payOrderIdempotently(orderId: string, input: CreatePaymentInput, key: string): Promise<StoredResponse> {
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: { userId: true } });
+  if (!order) throw notFound('ORDER_NOT_FOUND', 'La commande demandée est introuvable.');
+
+  const requestHash = fingerprint('POST', `/api/v1/orders/${orderId}/payments`, input);
+  return runIdempotent({ userId: order.userId, scope: PAYMENT_SCOPE, key, requestHash }, async (tx) => ({
+    status: 201,
+    body: await payOrderInTx(tx, orderId, input),
+  }));
 }
