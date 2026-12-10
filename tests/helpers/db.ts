@@ -21,6 +21,14 @@ export const FIXTURE = {
   deliveryFeeCents: 250,
 };
 
+export const PROMOS = {
+  percent10: 'BIENVENUE10',
+  fixed500: 'MIAM5',
+  hugeFixed: 'GROSLOT', // 1 000 € : plus que n'importe quel panier
+  expired: 'NOEL2025',
+  inactive: 'SUSPENDU',
+};
+
 /** Jeu de données minimal et connu, recréé avant chaque test. */
 export async function seedFixtures(): Promise<void> {
   await prisma.user.createMany({
@@ -41,6 +49,20 @@ export async function seedFixtures(): Promise<void> {
       { id: FIXTURE.friesId, restaurantId: FIXTURE.restaurantId, name: 'Frites', priceCents: 390 },
       { id: FIXTURE.unavailableId, restaurantId: FIXTURE.restaurantId, name: 'Plat épuisé', priceCents: 990, isAvailable: false },
       { id: FIXTURE.sushiId, restaurantId: FIXTURE.otherRestaurantId, name: 'Sushi', priceCents: 1590 },
+    ],
+  });
+}
+
+/** Codes promo connus pour les tests de l'étape 7. */
+export async function seedPromoCodes(): Promise<void> {
+  const future = new Date(Date.now() + 365 * 24 * 3600 * 1000);
+  await prisma.promoCode.createMany({
+    data: [
+      { code: PROMOS.percent10, discountType: 'PERCENTAGE', value: 10, expiresAt: future },
+      { code: PROMOS.fixed500, discountType: 'FIXED_AMOUNT', value: 500, expiresAt: future },
+      { code: PROMOS.hugeFixed, discountType: 'FIXED_AMOUNT', value: 100_000, expiresAt: future },
+      { code: PROMOS.expired, discountType: 'PERCENTAGE', value: 20, expiresAt: new Date(Date.now() - 1000) },
+      { code: PROMOS.inactive, discountType: 'PERCENTAGE', value: 15, expiresAt: future, isActive: false },
     ],
   });
 }
