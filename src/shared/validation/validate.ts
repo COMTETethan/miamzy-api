@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import type { z } from 'zod';
-import { badRequest } from '../errors/app-error.js';
+import { AppError, badRequest } from '../errors/app-error.js';
 
 export type InputLocation = 'params' | 'query' | 'body' | 'headers';
 
@@ -22,7 +22,15 @@ export function validate<S extends z.ZodType>(schema: S, data: unknown, location
   throw badRequest('VALIDATION_ERROR', 'La requête contient des données invalides.', details);
 }
 
-/** Lit le corps JSON de la requête. */
-export function readJsonBody(c: Context): Promise<unknown> {
-  return c.req.json();
+/** Lit le corps JSON : 415 si ce n'est pas du JSON, 400 INVALID_JSON s'il est illisible. */
+export async function readJsonBody(c: Context): Promise<unknown> {
+  const contentType = c.req.header('content-type') ?? '';
+  if (!/^application\/([\w.+-]*\+)?json\b/i.test(contentType)) {
+    throw new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Le corps de la requête doit être envoyé en application/json.');
+  }
+  try {
+    return await c.req.json();
+  } catch {
+    throw badRequest('INVALID_JSON', "Le corps de la requête n'est pas un JSON valide.");
+  }
 }
