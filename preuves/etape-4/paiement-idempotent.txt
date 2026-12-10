@@ -1,0 +1,120 @@
+# Étape 4 — paiement idempotent
+# Généré le 2026-11-20T10:51:00Z par ./scripts/preuves/etape-4.sh
+
+Commande PENDING créée pour la démo : c2d47798-e398-4688-9512-c8cd54803acf
+Clé d'idempotence : b7a3bb66-cd87-4b85-b94e-3000f5b5a47c
+
+## Envoi n°1 — même commande, même corps, même clé
+$ curl -X POST http://localhost:3000/api/v1/orders/c2d47798-e398-4688-9512-c8cd54803acf/payments -H 'Idempotency-Key: b7a3bb66-cd87-4b85-b94e-3000f5b5a47c' -H 'Content-Type: application/json' -d '{"method":"CARD"}'
+HTTP/1.1 201 Created
+{"id":"459232b9-9d0a-449f-840c-758a4c5670d7","orderId":"c2d47798-e398-4688-9512-c8cd54803acf","amountCents":3129,"currency":"EUR","method":"CARD","status":"SUCCEEDED","createdAt":"2026-11-20T10:51:01.026Z"}
+
+## Envoi n°2 — même commande, même corps, même clé
+$ curl -X POST http://localhost:3000/api/v1/orders/c2d47798-e398-4688-9512-c8cd54803acf/payments -H 'Idempotency-Key: b7a3bb66-cd87-4b85-b94e-3000f5b5a47c' -H 'Content-Type: application/json' -d '{"method":"CARD"}'
+HTTP/1.1 201 Created
+idempotent-replayed: true
+{"id":"459232b9-9d0a-449f-840c-758a4c5670d7","orderId":"c2d47798-e398-4688-9512-c8cd54803acf","amountCents":3129,"currency":"EUR","method":"CARD","status":"SUCCEEDED","createdAt":"2026-11-20T10:51:01.026Z"}
+
+## Envoi n°3 — même commande, même corps, même clé
+$ curl -X POST http://localhost:3000/api/v1/orders/c2d47798-e398-4688-9512-c8cd54803acf/payments -H 'Idempotency-Key: b7a3bb66-cd87-4b85-b94e-3000f5b5a47c' -H 'Content-Type: application/json' -d '{"method":"CARD"}'
+HTTP/1.1 201 Created
+idempotent-replayed: true
+{"id":"459232b9-9d0a-449f-840c-758a4c5670d7","orderId":"c2d47798-e398-4688-9512-c8cd54803acf","amountCents":3129,"currency":"EUR","method":"CARD","status":"SUCCEEDED","createdAt":"2026-11-20T10:51:01.026Z"}
+
+## Comparaison des trois corps de réponse (octet par octet)
+$ sha256sum reponse1 reponse2 reponse3
+7f520201be961a321e883f39040ef1ad94dac66d4991fc60d380f844b8fd7ea9  reponse1
+7f520201be961a321e883f39040ef1ad94dac66d4991fc60d380f844b8fd7ea9  reponse2
+7f520201be961a321e883f39040ef1ad94dac66d4991fc60d380f844b8fd7ea9  reponse3
+=> Les trois réponses sont IDENTIQUES.
+
+## Contenu de la table payments pour cette commande : un seul paiement
+$ psql -c "SELECT id, order_id, amount_cents, method, status, created_at FROM payments WHERE order_id='c2d47798-e398-4688-9512-c8cd54803acf'"
+                  id                  |               order_id               | amount_cents | method |  status   |         created_at         
+--------------------------------------+--------------------------------------+--------------+--------+-----------+----------------------------
+ 459232b9-9d0a-449f-840c-758a4c5670d7 | c2d47798-e398-4688-9512-c8cd54803acf |         3129 | CARD   | SUCCEEDED | 2026-11-20 10:51:01.026+00
+(1 row)
+
+
+## Clé enregistrée durablement en base
+$ psql -c "SELECT user_id, scope, key, left(request_hash, 16) || '…' AS request_hash, response_status, created_at, expires_at FROM idempotency_keys WHERE key='b7a3bb66-cd87-4b85-b94e-3000f5b5a47c'"
+               user_id                |     scope      |                 key                  |   request_hash    | response_status |         created_at         |         expires_at         
+--------------------------------------+----------------+--------------------------------------+-------------------+-----------------+----------------------------+----------------------------
+ b0000000-0000-4000-8000-000000000001 | payment:create | b7a3bb66-cd87-4b85-b94e-3000f5b5a47c | 2534048e2b29988c… |             201 | 2026-11-20 10:51:01.019+00 | 2026-11-21 10:51:01.018+00
+(1 row)
+
+
+## Nouvelle clé sur une autre commande (73272ba7-2359-42a6-ba7d-a4e43cc742bd) → nouvelle opération, nouveau paiement
+$ curl -X POST http://localhost:3000/api/v1/orders/73272ba7-2359-42a6-ba7d-a4e43cc742bd/payments -H 'Idempotency-Key: 2f5b2c3e-1b87-4404-bc5e-93f9144b0e8e' -H 'Content-Type: application/json' -d '{"method":"PAYPAL"}'
+HTTP/1.1 201 Created
+Content-Type: application/json
+
+{
+  "id": "0e932d30-355d-417a-a830-c49462507d71",
+  "orderId": "73272ba7-2359-42a6-ba7d-a4e43cc742bd",
+  "amountCents": 3129,
+  "currency": "EUR",
+  "method": "PAYPAL",
+  "status": "SUCCEEDED",
+  "createdAt": "2026-11-20T10:51:01.141Z"
+}
+
+
+## Nouvelle clé sur la commande déjà payée → nouvelle opération, refusée par la règle métier
+$ curl -X POST http://localhost:3000/api/v1/orders/c2d47798-e398-4688-9512-c8cd54803acf/payments -H 'Idempotency-Key: 71c62941-03a8-4800-a716-cd45cf47490f' -H 'Content-Type: application/json' -d '{"method":"CARD"}'
+HTTP/1.1 409 Conflict
+Content-Type: application/json
+
+{
+  "error": {
+    "code": "ORDER_ALREADY_PAID",
+    "message": "Cette commande a déjà été payée.",
+    "details": null,
+    "timestamp": "2026-11-20T10:51:01.162Z",
+    "path": "/api/v1/orders/c2d47798-e398-4688-9512-c8cd54803acf/payments"
+  }
+}
+
+
+## Sans clé → 400
+$ curl -X POST http://localhost:3000/api/v1/orders/73272ba7-2359-42a6-ba7d-a4e43cc742bd/payments -H 'Content-Type: application/json' -d '{"method":"CARD"}'
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+
+{
+  "error": {
+    "code": "IDEMPOTENCY_KEY_MISSING",
+    "message": "L'en-tête Idempotency-Key est obligatoire pour payer une commande (UUID v4 recommandé).",
+    "details": null,
+    "timestamp": "2026-11-20T10:51:01.178Z",
+    "path": "/api/v1/orders/73272ba7-2359-42a6-ba7d-a4e43cc742bd/payments"
+  }
+}
+
+
+## Même clé, contenu différent (PAYPAL au lieu de CARD) → 409
+$ curl -X POST http://localhost:3000/api/v1/orders/c2d47798-e398-4688-9512-c8cd54803acf/payments -H 'Idempotency-Key: b7a3bb66-cd87-4b85-b94e-3000f5b5a47c' -H 'Content-Type: application/json' -d '{"method":"PAYPAL"}'
+HTTP/1.1 409 Conflict
+Content-Type: application/json
+
+{
+  "error": {
+    "code": "IDEMPOTENCY_KEY_REUSED",
+    "message": "Cette clé d'idempotence a déjà été utilisée avec une requête différente.",
+    "details": null,
+    "timestamp": "2026-11-20T10:51:01.204Z",
+    "path": "/api/v1/orders/c2d47798-e398-4688-9512-c8cd54803acf/payments"
+  }
+}
+
+
+## Concurrence : 20 requêtes SIMULTANÉES (20 processus curl en parallèle) avec la même clé sur c709ac3d-9fc0-436b-b085-f6c7db5d4555
+$ seq 20 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code} ' -X POST .../orders/c709ac3d-9fc0-436b-b085-f6c7db5d4555/payments -H 'Idempotency-Key: c3b68fba-b38b-48c0-abc6-0339e75a89d1' ...
+     20 201
+$ psql -c "SELECT count(*) AS paiements_pour_la_commande FROM payments WHERE order_id='c709ac3d-9fc0-436b-b085-f6c7db5d4555'"
+ paiements_pour_la_commande 
+----------------------------
+                          1
+(1 row)
+
+
