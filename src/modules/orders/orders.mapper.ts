@@ -22,6 +22,9 @@ export function toOrderSummaryDto(row: OrderSummaryRow) {
     totalCents: row.totalCents,
     currency: 'EUR' as const,
     createdAt: row.createdAt.toISOString(),
+    // Étape 7 — champs AJOUTÉS (aucun champ V1 renommé ni supprimé).
+    promoCode: row.promoCode?.code ?? null,
+    discountCents: row.discountCents,
   };
 }
 
@@ -45,6 +48,9 @@ export function toOrderDto(row: OrderDetailRow) {
     currency: 'EUR' as const,
     createdAt: row.createdAt.toISOString(),
     paidAt: row.paidAt ? row.paidAt.toISOString() : null,
+    // Étape 7 — champs AJOUTÉS (aucun champ V1 renommé ni supprimé).
+    promoCode: row.promoCode?.code ?? null,
+    discountCents: row.discountCents,
   };
 }
 

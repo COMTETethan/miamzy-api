@@ -12,7 +12,9 @@ export const orderSummarySelect = {
   subtotalCents: true,
   deliveryFeeCents: true,
   totalCents: true,
+  discountCents: true,
   createdAt: true,
+  promoCode: { select: { code: true } },
   restaurant: { select: restaurantRefSelect },
   user: { select: publicUserSelect },
 } satisfies Prisma.OrderSelect;
@@ -23,8 +25,10 @@ export const orderDetailSelect = {
   subtotalCents: true,
   deliveryFeeCents: true,
   totalCents: true,
+  discountCents: true,
   createdAt: true,
   paidAt: true,
+  promoCode: { select: { code: true } },
   restaurant: { select: restaurantRefSelect },
   user: { select: publicUserSelect },
   items: {
@@ -41,7 +45,9 @@ export interface NewOrderData {
   restaurantId: string;
   subtotalCents: number;
   deliveryFeeCents: number;
+  discountCents: number;
   totalCents: number;
+  promoCodeId: string | null;
   items: { menuItemId: string; name: string; unitPriceCents: number; quantity: number; lineTotalCents: number }[];
 }
 

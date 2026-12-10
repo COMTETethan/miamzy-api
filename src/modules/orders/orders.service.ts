@@ -2,6 +2,7 @@ import { notFound, unprocessable } from '../../shared/errors/app-error.js';
 import { toOrderDto, toOrderSummaryDto, type OrderDto } from './orders.mapper.js';
 import { catalogRepository, ordersRepository } from './orders.repository.js';
 import type { CreateOrderInput, ListOrdersQuery } from './orders.schema.js';
+import { resolvePromotion, type ApplicablePromotion } from '../promotions/promotions.service.js';
 import { computeTotals, priceLine, type PricedLine } from './pricing.js';
 
 export async function listOrders({ page, limit }: ListOrdersQuery) {
@@ -47,7 +48,14 @@ export async function createOrder(restaurantId: string, input: CreateOrderInput)
   }
 
   const lines = await priceCart(restaurantId, input.items);
-  const totals = computeTotals(lines, restaurant.deliveryFeeCents);
-  const row = await ordersRepository.create({ userId: input.userId, restaurantId, ...totals, items: lines });
+  const promotion: ApplicablePromotion | null = input.promoCode ? await resolvePromotion(input.promoCode) : null;
+  const totals = computeTotals(lines, restaurant.deliveryFeeCents, promotion);
+  const row = await ordersRepository.create({
+    userId: input.userId,
+    restaurantId,
+    ...totals,
+    promoCodeId: promotion?.id ?? null,
+    items: lines,
+  });
   return toOrderDto(row);
 }

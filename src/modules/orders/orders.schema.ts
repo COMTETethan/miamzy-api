@@ -32,5 +32,11 @@ export const createOrderBodySchema = z.strictObject({
     .refine((items) => new Set(items.map((i) => i.menuItemId)).size === items.length, {
       message: 'Un même menuItemId ne peut apparaître qu’une fois : regroupez les quantités.',
     }),
+  // Étape 7 : champ FACULTATIF (ajout rétrocompatible). Absent ou null ⇒ comportement V1 inchangé.
+  promoCode: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_-]{3,32}$/, { message: 'promoCode doit contenir 3 à 32 caractères alphanumériques.' })
+    .nullish(),
 });
 export type CreateOrderInput = z.output<typeof createOrderBodySchema>;
