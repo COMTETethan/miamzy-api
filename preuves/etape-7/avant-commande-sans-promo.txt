@@ -1,0 +1,10 @@
+# Réponse AVANT l'étape 7 (code V1 d'origine), 2026-11-20T10:55:20Z
+$ curl -X POST http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders -H 'Content-Type: application/json' -d @preuves/etape-7/requete-commande.json
+HTTP/1.1 201 Created
+content-type: application/json
+location: /api/v1/orders/30e8f701-7f54-40fc-9871-3ebb3206f8fc
+ratelimit-limit: 100
+ratelimit-remaining: 99
+ratelimit-reset: 60
+
+{"id":"30e8f701-7f54-40fc-9871-3ebb3206f8fc","status":"PENDING","restaurant":{"id":"a0000000-0000-4000-8000-000000000001","name":"Marchal EI — Italien"},"user":{"id":"b0000000-0000-4000-8000-000000000001","displayName":"Élisabeth V."},"items":[{"id":"7b54e148-6bf8-4117-b3de-78bcf3310ae1","menuItemId":"43339560-6c06-46e6-aedd-c1ad3fb916a5","name":"Burrata","unitPriceCents":960,"quantity":2,"lineTotalCents":1920},{"id":"4b895179-149a-481f-a449-67efbdee1f0d","menuItemId":"3f521d82-9a40-40c3-a24e-aafec8eae11c","name":"Lasagnes maison","unitPriceCents":1390,"quantity":1,"lineTotalCents":1390}],"subtotalCents":3310,"deliveryFeeCents":249,"totalCents":3559,"currency":"EUR","createdAt":"2026-11-20T10:55:20.479Z","paidAt":null}
