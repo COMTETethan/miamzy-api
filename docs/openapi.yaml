@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Miamzy API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     API REST de **Miamzy**, startup (fictive) de livraison de repas.
 
@@ -17,6 +17,15 @@ info:
     - **Rate limiting** : 100 requêtes / 60 s par adresse IP sur `/api/v1/*`. Les en-têtes
       `RateLimit-Limit`, `RateLimit-Remaining` et `RateLimit-Reset` sont renvoyés ; un dépassement
       renvoie `429` avec `Retry-After`.
+
+    **Historique du contrat**
+
+    - `1.1.0` (étape 7) — codes promo. Changement **rétrocompatible**, donc pas de `/api/v2` :
+      champ **facultatif** `promoCode` à la création d'une commande ; champs **ajoutés** `promoCode`
+      et `discountCents` dans les réponses de commande ; nouvelle erreur `422 PROMO_CODE_INVALID`
+      (uniquement si un code est envoyé). Aucun champ existant renommé ni supprimé ; une requête
+      V1 sans code promo produit exactement les mêmes montants qu'avant.
+    - `1.0.0` (étape 0) — cinq besoins fonctionnels.
 servers:
   - url: http://localhost:3000
     description: Développement local
@@ -84,7 +93,12 @@ paths:
         n'envoie que des identifiants d'articles et des quantités. Chaque article doit appartenir
         au restaurant de l'URL et être disponible.
 
-        `total = sous-total + frais de livraison du restaurant`.
+        `total = sous-total + frais de livraison du restaurant − réduction`.
+
+        **Code promo (facultatif, depuis 1.1.0)** : la réduction est calculée côté serveur sur le
+        sous-total des articles (jamais sur les frais de livraison) : pourcentage arrondi à
+        l'inférieur, ou montant fixe plafonné au sous-total. Le total ne peut donc jamais être
+        négatif. Sans `promoCode`, le comportement est identique à la version 1.0.0.
       parameters:
         - $ref: '#/components/parameters/RestaurantId'
       requestBody:
@@ -98,6 +112,13 @@ paths:
                   userId: 6f1c2a52-6d0b-4c38-9a8e-2f3b0f0a1d11
                   items:
                     - { menuItemId: 0b6e8f4c-2a39-4d6b-8c47-1a2b3c4d5e6f, quantity: 2 }
+              avecCodePromo:
+                summary: Avec un code promo (depuis 1.1.0)
+                value:
+                  userId: 6f1c2a52-6d0b-4c38-9a8e-2f3b0f0a1d11
+                  items:
+                    - { menuItemId: 0b6e8f4c-2a39-4d6b-8c47-1a2b3c4d5e6f, quantity: 2 }
+                  promoCode: BIENVENUE10
       responses:
         '201':
           description: Commande créée (statut `PENDING`, en attente de paiement).
@@ -280,7 +301,7 @@ components:
 
     OrderSummary:
       type: object
-      required: [id, status, restaurant, user, itemsCount, subtotalCents, deliveryFeeCents, totalCents, currency, createdAt]
+      required: [id, status, restaurant, user, itemsCount, subtotalCents, deliveryFeeCents, totalCents, currency, createdAt, promoCode, discountCents]
       properties:
         id: { type: string, format: uuid }
         status: { $ref: '#/components/schemas/OrderStatus' }
@@ -292,10 +313,22 @@ components:
         totalCents: { $ref: '#/components/schemas/Cents' }
         currency: { $ref: '#/components/schemas/Currency' }
         createdAt: { type: string, format: date-time }
+        promoCode: { $ref: '#/components/schemas/AppliedPromoCode' }
+        discountCents: { $ref: '#/components/schemas/DiscountCents' }
+
+    AppliedPromoCode:
+      type: [string, 'null']
+      description: (Ajouté en 1.1.0) Code promo appliqué, en majuscules, ou `null`.
+      example: BIENVENUE10
+    DiscountCents:
+      type: integer
+      minimum: 0
+      description: (Ajouté en 1.1.0) Réduction appliquée en centimes ; `0` sans code promo. Toujours ≤ `subtotalCents`.
+      example: 297
 
     Order:
       type: object
-      required: [id, status, restaurant, user, items, subtotalCents, deliveryFeeCents, totalCents, currency, createdAt, paidAt]
+      required: [id, status, restaurant, user, items, subtotalCents, deliveryFeeCents, totalCents, currency, createdAt, paidAt, promoCode, discountCents]
       properties:
         id: { type: string, format: uuid }
         status: { $ref: '#/components/schemas/OrderStatus' }
@@ -306,10 +339,14 @@ components:
           items: { $ref: '#/components/schemas/OrderItem' }
         subtotalCents: { $ref: '#/components/schemas/Cents' }
         deliveryFeeCents: { $ref: '#/components/schemas/Cents' }
-        totalCents: { $ref: '#/components/schemas/Cents' }
+        totalCents:
+          allOf: [{ $ref: '#/components/schemas/Cents' }]
+          description: Montant à payer = subtotalCents + deliveryFeeCents − discountCents.
         currency: { $ref: '#/components/schemas/Currency' }
         createdAt: { type: string, format: date-time }
         paidAt: { type: [string, 'null'], format: date-time }
+        promoCode: { $ref: '#/components/schemas/AppliedPromoCode' }
+        discountCents: { $ref: '#/components/schemas/DiscountCents' }
 
     Pagination:
       type: object
@@ -349,6 +386,13 @@ components:
             properties:
               menuItemId: { type: string, format: uuid }
               quantity: { type: integer, minimum: 1, maximum: 50 }
+        promoCode:
+          type: [string, 'null']
+          description: |
+            (Ajouté en 1.1.0, **facultatif**) Code promo, insensible à la casse. Absent ou `null` ⇒
+            aucune réduction. Inconnu, expiré ou inactif ⇒ `422 PROMO_CODE_INVALID`.
+          pattern: '^\s*[A-Za-z0-9_-]{3,32}\s*$'
+          example: BIENVENUE10
 
     CreatePaymentRequest:
       type: object
@@ -473,7 +517,8 @@ components:
     UnprocessableEntity:
       description: |
         Requête bien formée mais refusée par les règles métier : `EMPTY_CART`, `UNKNOWN_USER`,
-        `MENU_ITEM_NOT_IN_RESTAURANT`, `MENU_ITEM_UNAVAILABLE`, `ORDER_NOT_PAYABLE`.
+        `MENU_ITEM_NOT_IN_RESTAURANT`, `MENU_ITEM_UNAVAILABLE`, `ORDER_NOT_PAYABLE`,
+        `PROMO_CODE_INVALID` (depuis 1.1.0 ; `details.reason` = `UNKNOWN`, `EXPIRED` ou `INACTIVE`).
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
