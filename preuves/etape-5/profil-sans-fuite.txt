@@ -1,0 +1,60 @@
+# Étape 5 — profil sans fuite
+# Généré le 2026-11-20T10:51:28Z par ./scripts/preuves/etape-5.sh
+
+## 1. Colonnes de la table users en base
+$ psql -c "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'users' ORDER BY ordinal_position"
+  column_name  |        data_type         
+---------------+--------------------------
+ id            | uuid
+ first_name    | character varying
+ last_name     | character varying
+ email         | character varying
+ phone         | character varying
+ password_hash | character varying
+ created_at    | timestamp with time zone
+ updated_at    | timestamp with time zone
+(8 rows)
+
+
+## 2. Les données sensibles existent bien en base (hash tronqué pour la preuve)
+$ psql -c "SELECT id, first_name, last_name, email, phone, left(password_hash, 30) || '…' AS password_hash FROM users WHERE id = 'b0000000-0000-4000-8000-000000000001'"
+                  id                  | first_name | last_name |            email             |    phone     |          password_hash          
+--------------------------------------+------------+-----------+------------------------------+--------------+---------------------------------
+ b0000000-0000-4000-8000-000000000001 | Élisabeth  | Vidal     | elisabeth.vidal.1@example.fr | +33295733280 | $argon2id$v=19$m=65536,t=3,p=4…
+(1 row)
+
+
+## 3. Réponse de l'API pour ce même utilisateur
+$ curl http://localhost:3000/api/v1/users/b0000000-0000-4000-8000-000000000001/profile
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "id": "b0000000-0000-4000-8000-000000000001",
+  "firstName": "Élisabeth",
+  "displayName": "Élisabeth V.",
+  "memberSince": "2025-09-22T09:35:05.919Z",
+  "ordersCount": 108
+}
+
+
+## 4. Recherche des valeurs sensibles dans les réponses de TOUTES les routes de lecture
+/api/v1/users/b0000000-0000-4000-8000-000000000001/profile             email:0  téléphone:0  clé "email|phone|password":0
+/api/v1/orders/c709ac3d-9fc0-436b-b085-f6c7db5d4555                    email:0  téléphone:0  clé "email|phone|password":0
+/api/v1/orders?limit=100                                               email:0  téléphone:0  clé "email|phone|password":0
+(0 partout = aucune fuite)
+
+## 5. L'utilisateur dans une commande : référence minimale uniquement
+$ curl http://localhost:3000/api/v1/orders/c709ac3d-9fc0-436b-b085-f6c7db5d4555
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "id": "c709ac3d-9fc0-436b-b085-f6c7db5d4555",
+  "user": {
+    "id": "b0000000-0000-4000-8000-000000000001",
+    "displayName": "Élisabeth V."
+  }
+}
+
+
