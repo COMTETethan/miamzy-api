@@ -1,0 +1,38 @@
+=== 1. SABOTAGE (idempotence) : la réservation de clé (INSERT … ON CONFLICT) est contournée : chaque envoi exécute le paiement
+--- diff du code saboté :
+@@ -54,6 +54,7 @@
+ 
+   return prisma.$transaction(
+     async (tx) => {
++      { const r = await operation(tx); return { status: r.status, body: JSON.stringify(r.body), replayed: false }; } // SABOTAGE
+       // Une clé expirée est libérée : elle peut servir à une nouvelle opération.
+       await tx.$executeRaw`DELETE FROM idempotency_keys
+         WHERE user_id = ${userId}::uuid AND scope = ${scope} AND key = ${key} AND expires_at <= now()`;
+
+=== 2. Tests avec le code saboté (on ATTEND du rouge) : npx vitest run tests/payments.test.ts
+     × 3 envois avec la même clé ⇒ 3 réponses identiques et UN SEUL paiement en base 78ms
+     × 10 requêtes CONCURRENTES avec la même clé ⇒ un seul paiement, 10 réponses identiques 35ms
+     × même clé avec un contenu différent ⇒ 409 IDEMPOTENCY_KEY_REUSED 22ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/payments.test.ts > Étape 4 — paiement idempotent > 3 envois avec la même clé ⇒ 3 réponses identiques et UN SEUL paiement en base
+AssertionError: expected [ 409, 409 ] to deeply equal [ 201, 201 ]
+- Expected
++ Received
+ FAIL  tests/payments.test.ts > Étape 4 — paiement idempotent > 10 requêtes CONCURRENTES avec la même clé ⇒ un seul paiement, 10 réponses identiques
+AssertionError: expected [ 201, 409, 409, 409, 409, 409, …(4) ] to deeply equal [ 201, 201, 201, 201, 201, 201, …(4) ]
+- Expected
++ Received
+ FAIL  tests/payments.test.ts > Étape 4 — paiement idempotent > même clé avec un contenu différent ⇒ 409 IDEMPOTENCY_KEY_REUSED
+AssertionError: expected 'ORDER_ALREADY_PAID' to be 'IDEMPOTENCY_KEY_REUSED' // Object.is equality
+Expected: "IDEMPOTENCY_KEY_REUSED"
+Received: "ORDER_ALREADY_PAID"
+ Test Files  1 failed (1)
+      Tests  3 failed | 6 passed (9)
+
+=== 3. RESTAURATION du code d'origine
+Fichiers restaurés à l'identique (sha256 identique avant/après).
+Aucune trace de sabotage dans src/.
+
+=== 4. Tests après restauration (on ATTEND du vert) : npm test
+ Test Files  7 passed (7)
+      Tests  52 passed (52)

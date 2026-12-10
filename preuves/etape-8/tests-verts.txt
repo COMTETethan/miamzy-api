@@ -1,0 +1,66 @@
+$ npm test -- --reporter=verbose
+
+> miamzy-api@1.0.0 test
+> vitest run --reporter=verbose
+
+
+ RUN  v4.1.12 /home/ethan/Documents/Ynov/M2/web-services/TP1
+
+ ✓ tests/payments.test.ts > Étape 4 — paiement idempotent > 3 envois avec la même clé ⇒ 3 réponses identiques et UN SEUL paiement en base 81ms
+ ✓ tests/payments.test.ts > Étape 4 — paiement idempotent > 10 requêtes CONCURRENTES avec la même clé ⇒ un seul paiement, 10 réponses identiques 37ms
+ ✓ tests/payments.test.ts > Étape 4 — paiement idempotent > clé absente ⇒ 400 IDEMPOTENCY_KEY_MISSING et aucun paiement 25ms
+ ✓ tests/payments.test.ts > Étape 4 — paiement idempotent > clé mal formée ⇒ 400 IDEMPOTENCY_KEY_INVALID 17ms
+ ✓ tests/payments.test.ts > Étape 4 — paiement idempotent > même clé avec un contenu différent ⇒ 409 IDEMPOTENCY_KEY_REUSED 30ms
+ ✓ tests/payments.test.ts > Étape 4 — paiement idempotent > nouvelle clé ⇒ nouvelle opération (nouveau paiement sur une autre commande) 21ms
+ ✓ tests/payments.test.ts > Étape 4 — paiement idempotent > nouvelle clé sur une commande déjà payée ⇒ traitée comme une nouvelle opération, refusée par la règle métier (409) 26ms
+ ✓ tests/payments.test.ts > Étape 4 — paiement idempotent > la même clé utilisée par deux utilisateurs différents ne se mélange pas 29ms
+ ✓ tests/payments.test.ts > Étape 4 — paiement idempotent > une clé expirée est libérée 15ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > sans code promo : exactement le comportement V1 (mêmes champs, mêmes montants) 73ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > promoCode: null est accepté comme une absence de code 19ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > code pourcentage valide : 10 % du sous-total (arrondi à l’inférieur), calculé côté serveur 15ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > code montant fixe valide, insensible à la casse et aux espaces 17ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > montant fixe supérieur au panier : réduction plafonnée, total jamais négatif 16ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > code inconnu → 422 PROMO_CODE_INVALID, et aucune commande créée 15ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > code expiré → 422 PROMO_CODE_INVALID, et aucune commande créée 20ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > code inactif → 422 PROMO_CODE_INVALID, et aucune commande créée 23ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > code mal formé → 400 VALIDATION_ERROR 23ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > le client ne peut pas imposer sa réduction (champ inconnu refusé) 18ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > la base refuse une réduction supérieure au sous-total (contrainte CHECK) 36ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > règles de calcul (fonction pure) 16ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > les listes et le détail exposent aussi les nouveaux champs 34ms
+ ✓ tests/errors.test.ts > Étape 2 — erreurs au format unique > commande inexistante → 404 ORDER_NOT_FOUND 47ms
+ ✓ tests/errors.test.ts > Étape 2 — erreurs au format unique > panier vide → 422 EMPTY_CART avec un message qui dit quoi corriger, et rien en base 13ms
+ ✓ tests/errors.test.ts > Étape 2 — erreurs au format unique > JSON illisible → 400 INVALID_JSON (jamais 500) 11ms
+ ✓ tests/errors.test.ts > Étape 2 — erreurs au format unique > corps qui n’est pas du JSON → 415 UNSUPPORTED_MEDIA_TYPE 13ms
+ ✓ tests/errors.test.ts > Étape 2 — erreurs au format unique > données invalides → 400 VALIDATION_ERROR avec le détail des champs 16ms
+ ✓ tests/errors.test.ts > Étape 2 — erreurs au format unique > identifiant mal formé dans l’URL → 400 et pas 500 16ms
+ ✓ tests/errors.test.ts > Étape 2 — erreurs au format unique > article d’un autre restaurant → 422 MENU_ITEM_NOT_IN_RESTAURANT 18ms
+ ✓ tests/errors.test.ts > Étape 2 — erreurs au format unique > restaurant inexistant → 404 RESTAURANT_NOT_FOUND 17ms
+ ✓ tests/errors.test.ts > Étape 2 — erreurs au format unique > route inconnue → 404 ROUTE_NOT_FOUND au même format 15ms
+ ✓ tests/profile.test.ts > Étape 5 — profil sans fuite > la table users contient bien email, téléphone et mot de passe haché 40ms
+ ✓ tests/profile.test.ts > Étape 5 — profil sans fuite > le profil renvoie EXACTEMENT les champs publics (liste blanche), sans email/téléphone/hash 33ms
+ ✓ tests/profile.test.ts > Étape 5 — profil sans fuite > les réponses de commandes (création, détail, liste) ne contiennent pas l’utilisateur complet 52ms
+ ✓ tests/profile.test.ts > Étape 5 — profil sans fuite > une colonne ajoutée DEMAIN à la table users n’est pas exposée automatiquement 42ms
+ ✓ tests/profile.test.ts > Étape 5 — profil sans fuite > utilisateur inexistant → 404 USER_NOT_FOUND 11ms
+ ✓ tests/rate-limit.test.ts > Étape 6 — rate limiting par IP (Redis) > au-delà de 5 requêtes : 429 au format uniforme + Retry-After 69ms
+ ✓ tests/rate-limit.test.ts > Étape 6 — rate limiting par IP (Redis) > un deuxième client (autre IP) n’est pas bloqué par le premier 29ms
+ ✓ tests/rate-limit.test.ts > Étape 6 — rate limiting par IP (Redis) > une requête refusée n’envoie AUCUNE requête SQL à PostgreSQL 19ms
+ ✓ tests/rate-limit.test.ts > Étape 6 — rate limiting par IP (Redis) > le compteur est partagé entre deux instances de l’API (via Redis) 25ms
+ ✓ tests/rate-limit.test.ts > Étape 6 — rate limiting par IP (Redis) > une requête POST bloquée ne crée rien (le corps n’est même pas lu) 40ms
+ ✓ tests/pagination.test.ts > Étape 3 — pagination des commandes > sans paramètre : une seule page de 20, métadonnées calculées en base 32ms
+ ✓ tests/pagination.test.ts > Étape 3 — pagination des commandes > limit=100000 est plafonné à 100 (et la valeur appliquée est renvoyée) 9ms
+ ✓ tests/pagination.test.ts > Étape 3 — pagination des commandes > la page suivante est accessible, sans recouvrement, dans un ordre déterministe 15ms
+ ✓ tests/pagination.test.ts > Étape 3 — pagination des commandes > la dernière page est partielle et au-delà la liste est vide 8ms
+ ✓ tests/pagination.test.ts > Étape 3 — pagination des commandes > la requête SQL envoyée à PostgreSQL contient LIMIT/OFFSET (pas de lecture complète) 6ms
+ ✓ tests/pagination.test.ts > Étape 3 — pagination des commandes > paramètres invalides → 400 3ms
+ ✓ tests/contract.test.ts > Contrat OpenAPI respecté par l’implémentation > GET /orders → OrderPage / OrderSummary / Pagination 16ms
+ ✓ tests/contract.test.ts > Contrat OpenAPI respecté par l’implémentation > GET /orders/{id} → Order / OrderItem 3ms
+ ✓ tests/contract.test.ts > Contrat OpenAPI respecté par l’implémentation > POST /orders/{id}/payments → Payment 11ms
+ ✓ tests/contract.test.ts > Contrat OpenAPI respecté par l’implémentation > GET /users/{id}/profile → PublicUserProfile 2ms
+ ✓ tests/contract.test.ts > Contrat OpenAPI respecté par l’implémentation > erreurs → ErrorResponse 1ms
+
+ Test Files  7 passed (7)
+      Tests  52 passed (52)
+   Start at  11:58:29
+   Duration  3.59s (transform 137ms, setup 533ms, import 522ms, tests 1.39s, environment 0ms)
+

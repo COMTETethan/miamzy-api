@@ -1,0 +1,36 @@
+=== 1. SABOTAGE (profil) : le DTO public est contourné : l'objet lu en base est renvoyé tel quel (avec l'e-mail ajouté au select)
+--- diff du code saboté :
+@@ -21,6 +21,7 @@
+ }
+ 
+ export function toPublicUserProfile(row: PublicProfileRow): PublicUserProfileDto {
++  return row as unknown as PublicUserProfileDto; // SABOTAGE
+   return {
+     id: row.id,
+     firstName: row.firstName,
+@@ -7,6 +7,7 @@
+   id: true,
+   firstName: true,
+   lastName: true,
++  email: true, // SABOTAGE
+   createdAt: true,
+   _count: { select: { orders: true } },
+ } satisfies Prisma.UserSelect;
+
+=== 2. Tests avec le code saboté (on ATTEND du rouge) : npx vitest run tests/profile.test.ts
+     × le profil renvoie EXACTEMENT les champs publics (liste blanche), sans email/téléphone/hash 27ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/profile.test.ts > Étape 5 — profil sans fuite > le profil renvoie EXACTEMENT les champs publics (liste blanche), sans email/téléphone/hash
+AssertionError: expected [ Array(6) ] to deeply equal [ 'displayName', 'firstName', …(3) ]
+- Expected
++ Received
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+
+=== 3. RESTAURATION du code d'origine
+Fichiers restaurés à l'identique (sha256 identique avant/après).
+Aucune trace de sabotage dans src/.
+
+=== 4. Tests après restauration (on ATTEND du vert) : npm test
+ Test Files  7 passed (7)
+      Tests  52 passed (52)

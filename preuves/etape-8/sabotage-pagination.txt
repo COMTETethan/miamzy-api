@@ -1,0 +1,29 @@
+=== 1. SABOTAGE (pagination) : le plafond de 100 éléments est retiré
+--- diff du code saboté :
+@@ -14,7 +14,7 @@
+     .int()
+     .min(1)
+     .default(DEFAULT_PAGE_SIZE)
+-    .transform((limit) => Math.min(limit, MAX_PAGE_SIZE)),
++    .transform((limit) => limit /* SABOTAGE */),
+ });
+ export type ListOrdersQuery = z.output<typeof listOrdersQuerySchema>;
+ 
+
+=== 2. Tests avec le code saboté (on ATTEND du rouge) : npx vitest run tests/pagination.test.ts
+     × limit=100000 est plafonné à 100 (et la valeur appliquée est renvoyée) 15ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/pagination.test.ts > Étape 3 — pagination des commandes > limit=100000 est plafonné à 100 (et la valeur appliquée est renvoyée)
+AssertionError: expected [ { …(12) }, { …(12) }, …(248) ] to have a length of 100 but got 250
+- Expected
++ Received
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+
+=== 3. RESTAURATION du code d'origine
+Fichiers restaurés à l'identique (sha256 identique avant/après).
+Aucune trace de sabotage dans src/.
+
+=== 4. Tests après restauration (on ATTEND du vert) : npm test
+ Test Files  7 passed (7)
+      Tests  52 passed (52)
