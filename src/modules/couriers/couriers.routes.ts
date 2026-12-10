@@ -1,0 +1,16 @@
+import { Hono, type MiddlewareHandler } from 'hono';
+import * as controller from './couriers.controller.js';
+
+/**
+ * Lecture publique de la position : soumise au rate limit général par IP (comme les autres routes de lecture).
+ */
+export const courierReadRoutes = new Hono().get('/couriers/:courierId/position', controller.getPosition);
+
+/**
+ * Envoi de position (le téléphone du livreur, toutes les 5 s). Cette route a SES PROPRES limiteurs, passés en
+ * paramètre, et doit être montée AVANT le limiteur général par IP : un livreur qui s'emballe ne consomme pas
+ * le quota IP des autres, et les autres livreurs n'ont pas à partager le compteur d'un seul.
+ */
+export function courierWriteRoutes(...middlewares: MiddlewareHandler[]) {
+  return new Hono().on(['PUT'], ['/couriers/:courierId/position'],...middlewares, controller.putPosition);
+}

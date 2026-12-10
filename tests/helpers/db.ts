@@ -18,6 +18,8 @@ export const FIXTURE = {
   friesId: '55555555-5555-4555-8555-555555555552', // 390 c
   unavailableId: '55555555-5555-4555-8555-555555555553',
   sushiId: '66666666-6666-4666-8666-666666666661', // autre restaurant
+  courierId: '77777777-7777-4777-8777-777777777771',
+  otherCourierId: '77777777-7777-4777-8777-777777777772',
   deliveryFeeCents: 250,
 };
 
@@ -35,6 +37,12 @@ export async function seedFixtures(): Promise<void> {
     data: [
       { id: FIXTURE.userId, firstName: 'Camille', lastName: 'Durand', email: 'camille@test.fr', phone: '+33600000001', passwordHash: '$argon2id$fake-hash-for-tests' },
       { id: FIXTURE.otherUserId, firstName: 'Noé', lastName: 'Martin', email: 'noe@test.fr', phone: '+33600000002', passwordHash: '$argon2id$fake-hash-for-tests' },
+    ],
+  });
+  await prisma.courier.createMany({
+    data: [
+      { id: FIXTURE.courierId, firstName: 'Léa' },
+      { id: FIXTURE.otherCourierId, firstName: 'Karim' },
     ],
   });
   await prisma.restaurant.createMany({

@@ -13,6 +13,11 @@ const envSchema = z.object({
   REDIS_URL: z.url(),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(100),
   RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(1).default(60),
+  // Étape 9 : envoi de position des livreurs (normal = 1 envoi / 5 s = 12 / min ; marge pour la gigue réseau).
+  COURIER_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(20),
+  COURIER_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().min(1).default(60),
+  // Filet par IP, très large : des livreurs derrière le même NAT mobile partagent une adresse.
+  COURIER_IP_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(600),
   TRUST_PROXY: booleanString,
   IDEMPOTENCY_TTL_HOURS: z.coerce.number().int().min(1).default(24),
 });

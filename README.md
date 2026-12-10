@@ -53,6 +53,7 @@ src/
 │   ├── payments/             # paiement + idempotence (idempotency.ts)
 │   ├── users/                # profil public (users.dto.ts = liste blanche)
 │   ├── promotions/           # codes promo (discount.ts = règles de calcul pures)
+│   ├── couriers/             # position des livreurs (upsert, limite par livreur)
 │   └── docs/                 # /openapi.json et /docs (Swagger UI)
 └── shared/
     ├── db/prisma.ts          # client Prisma + compteur de requêtes SQL (preuves/tests)
@@ -88,6 +89,8 @@ cp .env.example .env
 | `PORT` | Port HTTP | `3000` |
 | `LOG_LEVEL` | `debug` affiche aussi chaque requête SQL | `info` |
 | `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_SECONDS` | Limite par IP | `100` / `60` |
+| `COURIER_RATE_LIMIT_MAX` / `COURIER_RATE_LIMIT_WINDOW_SECONDS` | Limite d'envoi de position, **par livreur** | `20` / `60` |
+| `COURIER_IP_RATE_LIMIT_MAX` | Filet par IP (très large) de l'envoi de position | `600` |
 | `TRUST_PROXY` | Lire l'IP dans `X-Forwarded-For` (uniquement derrière un proxy de confiance) | `false` |
 | `IDEMPOTENCY_TTL_HOURS` | Durée de conservation des clés d'idempotence | `24` |
 
@@ -124,7 +127,7 @@ gêner un PostgreSQL/Redis local).
 | `npm run db:migrate:dev` | crée une nouvelle migration en dev |
 | `npm run db:reset` | supprime et recrée la base, puis relance le seed |
 
-Migrations : `init` (tables + contraintes CHECK), `idempotency_keys`, `promo_codes`.
+Migrations : `init` (tables + contraintes CHECK), `idempotency_keys`, `promo_codes`, `courier_positions`.
 
 ### Seed
 
@@ -155,6 +158,8 @@ Identifiants fixes pour les démos :
 | `POST` | `/api/v1/restaurants/{restaurantId}/orders` | 201 — commande créée + en-tête `Location` |
 | `POST` | `/api/v1/orders/{orderId}/payments` (en-tête `Idempotency-Key` obligatoire) | 201 — paiement |
 | `GET` | `/api/v1/users/{userId}/profile` | 200 — profil public |
+| `PUT` | `/api/v1/couriers/{courierId}/position` | 200 — position du livreur enregistrée (remplace la précédente) — étape 9 |
+| `GET` | `/api/v1/couriers/{courierId}/position` | 200 — dernière position connue — étape 9 |
 
 Conventions : montants en **centimes d'euro** (`…Cents`), dates **ISO 8601 UTC**, identifiants UUID.
 
@@ -177,7 +182,7 @@ Toutes les erreurs ont la même forme :
 | HTTP | Codes |
 |------|-------|
 | 400 | `VALIDATION_ERROR`, `INVALID_JSON`, `IDEMPOTENCY_KEY_MISSING`, `IDEMPOTENCY_KEY_INVALID` |
-| 404 | `ORDER_NOT_FOUND`, `RESTAURANT_NOT_FOUND`, `USER_NOT_FOUND`, `ROUTE_NOT_FOUND` |
+| 404 | `ORDER_NOT_FOUND`, `RESTAURANT_NOT_FOUND`, `USER_NOT_FOUND`, `COURIER_NOT_FOUND`, `COURIER_POSITION_UNKNOWN`, `ROUTE_NOT_FOUND` |
 | 409 | `IDEMPOTENCY_KEY_REUSED`, `ORDER_ALREADY_PAID` |
 | 413 | `PAYLOAD_TOO_LARGE` (corps > 100 Ko) |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` |
@@ -247,6 +252,21 @@ curl -s "$API/api/v1/users/$U/profile" | jq
   renvoie `429 RATE_LIMIT_EXCEEDED` au format d'erreur standard avec `Retry-After` (secondes).
 - IP lue sur la connexion TCP ; `X-Forwarded-For` n'est pris en compte que si `TRUST_PROXY=true`.
 - Si Redis est indisponible, l'API laisse passer les requêtes (fail-open) et journalise un avertissement.
+
+## Position des livreurs (étape 9, bonus)
+
+Le téléphone du livreur appelle `PUT /api/v1/couriers/{courierId}/position` toutes les 5 s avec
+`{ "latitude": 45.764, "longitude": 4.8357, "accuracyMeters": 8 }`.
+
+- **Une seule ligne par livreur** (`courier_positions`, clé primaire `courier_id`, upsert atomique) : la
+  position est remplacée, aucun historique, la table ne grossit pas. L'heure est celle du serveur.
+- **20 requêtes / 60 s par livreur** (le rythme normal est de 12) : au-delà, `429 RATE_LIMIT_EXCEEDED`
+  avec `Retry-After`. Compteur Redis `ratelimit:courier:<id>`, donc valable sur plusieurs instances.
+- La route d'envoi a **ses propres limiteurs** et passe avant la limite générale par IP : un livreur qui
+  s'emballe ne ralentit ni les autres livreurs, ni les clients, même depuis la même adresse IP. Un filet
+  par IP très large (600/min) empêche de balayer des milliers d'identifiants.
+- La lecture (`GET`) reste soumise à la limite générale de 100 requêtes / 60 s par IP.
+- Démo à deux livreurs simulés : `scripts/preuves/etape-9.sh`.
 
 ## Tests
 

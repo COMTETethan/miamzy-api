@@ -38,7 +38,13 @@ const PROMO_CODES: Prisma.PromoCodeCreateManyInput[] = [
   { id: 'c0000000-0000-4000-8000-000000000005', code: 'SUSPENDU', discountType: 'PERCENTAGE', value: 15, expiresAt: new Date('2027-12-31T23:59:59.000Z'), isActive: false },
 ];
 
-const CITIES = ['Paris', 'Lyon', 'Bordeaux', 'Lille', 'Nantes', 'Toulouse', 'Marseille', 'Rennes'];
+// Livreurs de démonstration (étape 9) : deux livreurs pour la démo « un téléphone qui bugue ».
+const COURIERS: Prisma.CourierCreateManyInput[] = [
+  { id: 'd0000000-0000-4000-8000-000000000001', firstName: 'Léa', createdAt: new Date('2026-01-05T09:00:00.000Z') },
+  { id: 'd0000000-0000-4000-8000-000000000002', firstName: 'Karim', createdAt: new Date('2026-01-05T09:00:00.000Z') },
+];
+
+const CITIES =['Paris', 'Lyon', 'Bordeaux', 'Lille', 'Nantes', 'Toulouse', 'Marseille', 'Rennes'];
 const METHODS: PaymentMethod[] = ['CARD', 'CARD', 'CARD', 'PAYPAL', 'MEAL_VOUCHER'];
 
 const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -153,6 +159,7 @@ async function main() {
   await insertInChunks('order_items', items, (c) => prisma.orderItem.createMany({ data: c, skipDuplicates: true }));
   await insertInChunks('payments', payments, (c) => prisma.payment.createMany({ data: c, skipDuplicates: true }));
   await insertInChunks('promo_codes', PROMO_CODES, (c) => prisma.promoCode.createMany({ data: c, skipDuplicates: true }));
+  await insertInChunks('couriers', COURIERS, (c) => prisma.courier.createMany({ data: c, skipDuplicates: true }));
   console.log(`Démo : restaurant ${SEED.demoRestaurantId}, utilisateur ${SEED.demoUserId}`);
 }
 

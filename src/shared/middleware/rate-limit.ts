@@ -23,6 +23,8 @@ export interface RateLimitOptions {
   windowSeconds: number;
   trustProxy: boolean;
   keyPrefix?: string;
+  /** Identifiant compté (défaut : l'adresse IP). Permet de limiter par livreur, par utilisateur, etc. */
+  identify?: (c: Context) => string;
 }
 
 /** IP du client : X-Forwarded-For seulement derrière un proxy de confiance, sinon l'adresse TCP. */
@@ -40,11 +42,11 @@ export function clientIp(c: Context, trustProxy: boolean): string {
 }
 
 export function rateLimit(options: RateLimitOptions): MiddlewareHandler {
-  const { redis, max, windowSeconds, trustProxy, keyPrefix = 'ratelimit' } = options;
+  const { redis, max, windowSeconds, trustProxy, keyPrefix = 'ratelimit', identify } = options;
   const windowMs = windowSeconds * 1000;
 
   return async (c, next) => {
-    const key = `${keyPrefix}:ip:${clientIp(c, trustProxy)}`;
+    const key = `${keyPrefix}:${identify ? identify(c) : `ip:${clientIp(c, trustProxy)}`}`;
     let count: number;
     let ttlMs: number;
     try {
