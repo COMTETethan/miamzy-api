@@ -38,7 +38,8 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  orders Order[]
+  orders          Order[]
+  idempotencyKeys IdempotencyKey[]
 
   @@map("users")
 }
@@ -125,4 +126,26 @@ model Payment {
   order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
 
   @@map("payments")
+}
+
+/// Clés d'idempotence : garantissent qu'une même opération rejouée ne s'exécute qu'une fois.
+/// L'unicité (user_id, scope, key) est garantie PAR POSTGRESQL, donc valable entre plusieurs instances de l'API.
+model IdempotencyKey {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  scope          String   @db.VarChar(50)
+  key            String   @db.VarChar(255)
+  // Empreinte SHA-256 de la requête (méthode + chemin + corps normalisé) pour détecter une réutilisation avec un autre contenu.
+  requestHash    String   @map("request_hash") @db.Char(64)
+  // Réponse mémorisée À L'OCTET PRÈS (texte, pas jsonb qui réordonne les clés) pour les rejeux.
+  responseStatus Int?     @map("response_status")
+  responseBody   String?  @map("response_body")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, scope, key])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
 }

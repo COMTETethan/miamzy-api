@@ -24,6 +24,7 @@ services:
       NODE_ENV: production
       PORT: 3000
       DATABASE_URL: postgresql://${POSTGRES_USER:-miamzy}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-miamzy}?schema=public
+      IDEMPOTENCY_TTL_HOURS: ${IDEMPOTENCY_TTL_HOURS:-24}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

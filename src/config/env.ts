@@ -5,6 +5,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error', 'silent']).default('info'),
   DATABASE_URL: z.url(),
+  IDEMPOTENCY_TTL_HOURS: z.coerce.number().int().min(1).default(24),
 });
 
 // En local, charge .env s'il existe (ne remplace jamais une variable déjà définie).
