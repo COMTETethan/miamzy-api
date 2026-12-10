@@ -1,0 +1,154 @@
+/**
+ * Seed reproductible : même graine Faker ⇒ mêmes données et mêmes UUID à chaque exécution.
+ * Idempotent : `createMany({ skipDuplicates: true })` ⇒ relancer le seed ne crée aucun doublon.
+ */
+import { fakerFR as faker } from '@faker-js/faker';
+import { PrismaClient, type OrderStatus, type PaymentMethod, type Prisma } from '@prisma/client';
+import argon2 from 'argon2';
+
+const prisma = new PrismaClient();
+
+export const SEED = {
+  restaurants: 20,
+  users: 50,
+  orders: 5000,
+  password: 'Miamzy2026!',
+  // Identifiants fixes et lisibles pour la démo et le README.
+  demoRestaurantId: 'a0000000-0000-4000-8000-000000000001',
+  demoUserId: 'b0000000-0000-4000-8000-000000000001',
+  referenceDate: new Date('2026-11-01T12:00:00.000Z'),
+};
+
+const CUISINES: Record<string, [string, number][]> = {
+  Italien: [['Pizza margherita', 1050], ['Pizza 4 fromages', 1290], ['Lasagnes maison', 1390], ['Tiramisu', 650], ['Penne all’arrabbiata', 1190], ['Burrata', 950], ['Panna cotta', 590]],
+  Japonais: [['Plateau sushi 12 pièces', 1690], ['Ramen tonkotsu', 1450], ['Gyoza x6', 690], ['Chirashi saumon', 1590], ['Mochi glacé', 490], ['Soupe miso', 350], ['Edamame', 450]],
+  Burger: [['Burger maison', 1290], ['Cheeseburger bacon', 1390], ['Veggie burger', 1250], ['Frites maison', 390], ['Onion rings', 450], ['Milkshake vanille', 550], ['Cookie', 290]],
+  Indien: [['Butter chicken', 1390], ['Cheese naan', 390], ['Biryani agneau', 1490], ['Dal makhani', 1090], ['Samoussas x3', 590], ['Lassi mangue', 450], ['Riz basmati', 290]],
+  Libanais: [['Assiette mezzé', 1490], ['Falafels x6', 690], ['Chawarma poulet', 990], ['Houmous', 550], ['Taboulé', 550], ['Baklava x3', 490], ['Ayran', 300]],
+  Mexicain: [['Burrito bœuf', 1190], ['Tacos al pastor x3', 1090], ['Nachos guacamole', 790], ['Quesadilla', 950], ['Churros', 550], ['Horchata', 400], ['Chili con carne', 1250]],
+  Français: [['Bœuf bourguignon', 1690], ['Croque-monsieur', 890], ['Quiche lorraine', 950], ['Salade de chèvre chaud', 1190], ['Crème brûlée', 650], ['Tarte Tatin', 690], ['Soupe à l’oignon', 790]],
+};
+
+const CITIES = ['Paris', 'Lyon', 'Bordeaux', 'Lille', 'Nantes', 'Toulouse', 'Marseille', 'Rennes'];
+const METHODS: PaymentMethod[] = ['CARD', 'CARD', 'CARD', 'PAYPAL', 'MEAL_VOUCHER'];
+
+const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+function pickStatus(): OrderStatus {
+  const r = faker.number.float({ min: 0, max: 1 });
+  if (r < 0.7) return 'DELIVERED';
+  if (r < 0.8) return 'PAID';
+  if (r < 0.9) return 'PENDING';
+  return 'CANCELLED';
+}
+
+async function buildUsers(): Promise<Prisma.UserCreateManyInput[]> {
+  const users: Prisma.UserCreateManyInput[] = [];
+  for (let i = 0; i < SEED.users; i++) {
+    const firstName = faker.person.firstName();
+    const lastName = faker.person.lastName();
+    users.push({
+      id: i === 0 ? SEED.demoUserId : faker.string.uuid(),
+      firstName,
+      lastName,
+      email: `${slug(firstName)}.${slug(lastName)}.${i + 1}@example.fr`,
+      phone: faker.phone.number({ style: 'international' }),
+      passwordHash: '', // rempli plus bas (Argon2id)
+      createdAt: faker.date.past({ years: 2, refDate: SEED.referenceDate }),
+    });
+  }
+  return users;
+}
+
+function buildCatalog() {
+  const cuisines = Object.keys(CUISINES);
+  const restaurants: Prisma.RestaurantCreateManyInput[] = [];
+  const menuItems: Prisma.MenuItemCreateManyInput[] = [];
+  for (let i = 0; i < SEED.restaurants; i++) {
+    const cuisine = cuisines[i % cuisines.length]!;
+    const id = i === 0 ? SEED.demoRestaurantId : faker.string.uuid();
+    restaurants.push({
+      id,
+      name: `${faker.company.name()} — ${cuisine}`,
+      city: faker.helpers.arrayElement(CITIES),
+      deliveryFeeCents: faker.helpers.arrayElement([0, 199, 249, 299, 349]),
+      createdAt: faker.date.past({ years: 3, refDate: SEED.referenceDate }),
+    });
+    CUISINES[cuisine]!.forEach(([name, price], index) => {
+      menuItems.push({
+        id: faker.string.uuid(),
+        restaurantId: id,
+        name,
+        priceCents: price + faker.number.int({ min: 0, max: 4 }) * 10,
+        // Un article indisponible par restaurant (sauf le restaurant de démo, où tout est disponible).
+        isAvailable: i === 0 || index !== CUISINES[cuisine]!.length - 1,
+      });
+    });
+  }
+  return { restaurants, menuItems };
+}
+
+function buildOrders(users: Prisma.UserCreateManyInput[], restaurants: Prisma.RestaurantCreateManyInput[], menuItems: Prisma.MenuItemCreateManyInput[]) {
+  const orders: Prisma.OrderCreateManyInput[] = [];
+  const items: Prisma.OrderItemCreateManyInput[] = [];
+  const payments: Prisma.PaymentCreateManyInput[] = [];
+
+  for (let i = 0; i < SEED.orders; i++) {
+    const restaurant = faker.helpers.arrayElement(restaurants);
+    const menu = menuItems.filter((m) => m.restaurantId === restaurant.id);
+    const chosen = faker.helpers.arrayElements(menu, { min: 1, max: 4 });
+    const orderId = faker.string.uuid();
+    const createdAt = faker.date.past({ years: 1, refDate: SEED.referenceDate });
+    const status = pickStatus();
+
+    let subtotalCents = 0;
+    for (const menuItem of chosen) {
+      const quantity = faker.number.int({ min: 1, max: 3 });
+      const lineTotalCents = menuItem.priceCents * quantity;
+      subtotalCents += lineTotalCents;
+      items.push({ id: faker.string.uuid(), orderId, menuItemId: menuItem.id!, name: menuItem.name, unitPriceCents: menuItem.priceCents, quantity, lineTotalCents });
+    }
+    const deliveryFeeCents = restaurant.deliveryFeeCents ?? 0;
+    const totalCents = subtotalCents + deliveryFeeCents;
+    const paid = status === 'PAID' || status === 'DELIVERED';
+    const paidAt = paid ? new Date(createdAt.getTime() + faker.number.int({ min: 30, max: 300 }) * 1000) : null;
+
+    orders.push({ id: orderId, userId: faker.helpers.arrayElement(users).id!, restaurantId: restaurant.id!, status, subtotalCents, deliveryFeeCents, totalCents, createdAt, paidAt });
+    if (paid) payments.push({ id: faker.string.uuid(), orderId, amountCents: totalCents, method: faker.helpers.arrayElement(METHODS), createdAt: paidAt! });
+  }
+  return { orders, items, payments };
+}
+
+async function insertInChunks<T>(label: string, rows: T[], insert: (chunk: T[]) => Promise<{ count: number }>) {
+  let inserted = 0;
+  for (let i = 0; i < rows.length; i += 1000) inserted += (await insert(rows.slice(i, i + 1000))).count;
+  console.log(`  ${label.padEnd(12)} ${String(rows.length).padStart(6)} générés, ${String(inserted).padStart(6)} insérés (les autres existaient déjà)`);
+}
+
+async function main() {
+  faker.seed(2026);
+  const users = await buildUsers();
+  const { restaurants, menuItems } = buildCatalog();
+  const { orders, items, payments } = buildOrders(users, restaurants, menuItems);
+
+  // Hachage après génération (ne perturbe pas la séquence aléatoire) ; inutile pour les utilisateurs déjà en base,
+  // qui seront ignorés par skipDuplicates.
+  const existing = new Set((await prisma.user.findMany({ select: { id: true } })).map((u) => u.id));
+  for (const user of users) if (!existing.has(user.id!)) user.passwordHash = await argon2.hash(SEED.password, { type: argon2.argon2id });
+
+  console.log('Seed Miamzy :');
+  await insertInChunks('users', users, (c) => prisma.user.createMany({ data: c, skipDuplicates: true }));
+  await insertInChunks('restaurants', restaurants, (c) => prisma.restaurant.createMany({ data: c, skipDuplicates: true }));
+  await insertInChunks('menu_items', menuItems, (c) => prisma.menuItem.createMany({ data: c, skipDuplicates: true }));
+  await insertInChunks('orders', orders, (c) => prisma.order.createMany({ data: c, skipDuplicates: true }));
+  await insertInChunks('order_items', items, (c) => prisma.orderItem.createMany({ data: c, skipDuplicates: true }));
+  await insertInChunks('payments', payments, (c) => prisma.payment.createMany({ data: c, skipDuplicates: true }));
+  console.log(`Démo : restaurant ${SEED.demoRestaurantId}, utilisateur ${SEED.demoUserId}`);
+}
+
+main()
+  .catch((error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());
