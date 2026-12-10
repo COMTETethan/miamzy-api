@@ -1,5 +1,7 @@
 # Miamzy API — TP Web Services (partie 2)
 
+**Groupe 1** — Ethan, Adrien, Safia
+
 API REST de **Miamzy**, startup fictive de livraison de repas. Elle couvre les cinq besoins du sujet
 (lister les commandes, consulter une commande, créer une commande dans un restaurant, payer une
 commande, consulter un profil) ainsi que les protections des étapes 2 à 8 : erreurs uniformes,

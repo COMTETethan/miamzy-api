@@ -1,5 +1,7 @@
 # Journal de prompts — Groupe : Groupe 1
 
+Membres : Ethan, Adrien, Safia
+
 > IA utilisée : Claude (Claude Code), pour la partie 2. La partie 1 (`REPONSES.md`) a été faite sans IA, sauf
 > la requête et la réponse paginées du cas 3, générées avec Claude Opus 5.5 et signalées comme telles dans ce fichier.
 > Le groupe a décidé, l'IA a exécuté.
