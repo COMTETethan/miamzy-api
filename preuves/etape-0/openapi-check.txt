@@ -1,0 +1,7 @@
+OpenAPI 3.1.0 — 5 chemins, 75 références
+  GET   /api/v1/orders  → 200, 400, 429, 500
+  GET   /api/v1/orders/{orderId}  → 200, 400, 404, 429, 500
+  POST  /api/v1/restaurants/{restaurantId}/orders  → 201, 400, 404, 415, 422, 429, 500
+  POST  /api/v1/orders/{orderId}/payments  → 201, 400, 404, 409, 415, 422, 429, 500
+  GET   /api/v1/users/{userId}/profile  → 200, 400, 404, 429, 500
+OK : toutes les références sont résolues.
