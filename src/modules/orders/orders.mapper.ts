@@ -16,7 +16,7 @@ export function toOrderSummaryDto(row: OrderSummaryRow) {
     status: row.status,
     restaurant: { id: row.restaurant.id, name: row.restaurant.name },
     user: toUserRef(row.user),
-    itemsCount: row._count.items,
+    itemsCount: row.itemsCount,
     subtotalCents: row.subtotalCents,
     deliveryFeeCents: row.deliveryFeeCents,
     totalCents: row.totalCents,

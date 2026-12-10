@@ -15,7 +15,6 @@ export const orderSummarySelect = {
   createdAt: true,
   restaurant: { select: restaurantRefSelect },
   user: { select: publicUserSelect },
-  _count: { select: { items: true } },
 } satisfies Prisma.OrderSelect;
 
 export const orderDetailSelect = {
@@ -34,7 +33,7 @@ export const orderDetailSelect = {
   },
 } satisfies Prisma.OrderSelect;
 
-export type OrderSummaryRow = Prisma.OrderGetPayload<{ select: typeof orderSummarySelect }>;
+export type OrderSummaryRow = Prisma.OrderGetPayload<{ select: typeof orderSummarySelect }> & { itemsCount: number };
 export type OrderDetailRow = Prisma.OrderGetPayload<{ select: typeof orderDetailSelect }>;
 
 export interface NewOrderData {
@@ -48,14 +47,22 @@ export interface NewOrderData {
 
 export const ordersRepository = {
   /** Pagination en base : LIMIT/OFFSET + ORDER BY déterministe (created_at DESC, id DESC). */
-
-  findPage(skip: number, take: number): Promise<OrderSummaryRow[]> {
-    return prisma.order.findMany({
+  async findPage(skip: number, take: number): Promise<OrderSummaryRow[]> {
+    const orders = await prisma.order.findMany({
       skip,
       take,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       select: orderSummarySelect,
     });
+    // Nombre de lignes compté UNIQUEMENT pour les commandes de la page (WHERE order_id IN (...)).
+    // Un `_count` Prisma ferait un GROUP BY sur toute la table order_items à chaque page.
+    const counts = await prisma.orderItem.groupBy({
+      by: ['orderId'],
+      where: { orderId: { in: orders.map((o) => o.id) } },
+      _count: { _all: true },
+    });
+    const countByOrder = new Map(counts.map((c) => [c.orderId, c._count._all]));
+    return orders.map((o) => ({ ...o, itemsCount: countByOrder.get(o.id) ?? 0 }));
   },
 
   count(): Promise<number> {
