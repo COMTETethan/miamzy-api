@@ -1,0 +1,147 @@
+# Étape 7 — codes promo sans casser l'existant
+# Généré le 2026-11-20T10:57:03Z par ./scripts/preuves/etape-7.sh
+
+Requête de référence (preuves/etape-7/requete-commande.json) : {"userId":"b0000000-0000-4000-8000-000000000001","items":[{"menuItemId":"43339560-6c06-46e6-aedd-c1ad3fb916a5","quantity":2},{"menuItemId":"3f521d82-9a40-40c3-a24e-aafec8eae11c","quantity":1}]}
+
+## 1. Même commande SANS code promo (requête V1 inchangée)
+$ curl -X POST http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders -H 'Content-Type: application/json' -d @preuves/etape-7/requete-commande.json
+HTTP/1.1 201 Created
+{
+  "id": "64c3c4c1-ba50-4ec0-9b9c-6129c5e795f4",
+  "status": "PENDING",
+  "restaurant": {
+    "id": "a0000000-0000-4000-8000-000000000001",
+    "name": "Marchal EI — Italien"
+  },
+  "user": {
+    "id": "b0000000-0000-4000-8000-000000000001",
+    "displayName": "Élisabeth V."
+  },
+  "subtotalCents": 3310,
+  "deliveryFeeCents": 249,
+  "totalCents": 3559,
+  "currency": "EUR",
+  "createdAt": "2026-11-20T10:57:03.396Z",
+  "paidAt": null,
+  "promoCode": null,
+  "discountCents": 0
+}
+
+## 2. Même commande AVEC le code promo BIENVENUE10 (10 % sur les articles)
+$ curl -X POST http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders -H 'Content-Type: application/json' -d '{"userId":"b0000000-0000-4000-8000-000000000001","items":[{"menuItemId":"43339560-6c06-46e6-aedd-c1ad3fb916a5","quantity":2},{"menuItemId":"3f521d82-9a40-40c3-a24e-aafec8eae11c","quantity":1}],"promoCode":"BIENVENUE10"}'
+HTTP/1.1 201 Created
+{
+  "id": "841d4575-5446-47d7-9a52-8a4a72512271",
+  "status": "PENDING",
+  "restaurant": {
+    "id": "a0000000-0000-4000-8000-000000000001",
+    "name": "Marchal EI — Italien"
+  },
+  "user": {
+    "id": "b0000000-0000-4000-8000-000000000001",
+    "displayName": "Élisabeth V."
+  },
+  "subtotalCents": 3310,
+  "deliveryFeeCents": 249,
+  "totalCents": 3228,
+  "currency": "EUR",
+  "createdAt": "2026-11-20T10:57:03.622Z",
+  "paidAt": null,
+  "promoCode": "BIENVENUE10",
+  "discountCents": 331
+}
+
+## 3. Comparaison des montants
+                  sans promo  avec BIENVENUE10
+subtotalCents     3310        3310
+deliveryFeeCents  249         249
+discountCents     0           331
+totalCents        3559        3228
+
+## 4. Rétrocompatibilité : réponse d'AVANT l'étape 7 (preuves/etape-7/avant-commande-sans-promo.txt) vs réponse d'aujourd'hui sans promo
+Champs V1 supprimés ou renommés : aucun
+Champs ajoutés                 : discountCents, promoCode
+Montants identiques (subtotal, frais, total, lignes) : OUI
+
+## 5. Codes refusés avec une erreur explicite
+$ curl -X POST http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders -H 'Content-Type: application/json' -d '{"userId":"b0000000-0000-4000-8000-000000000001","items":[{"menuItemId":"43339560-6c06-46e6-aedd-c1ad3fb916a5","quantity":2},{"menuItemId":"3f521d82-9a40-40c3-a24e-aafec8eae11c","quantity":1}],"promoCode":"INEXISTANT"}'
+HTTP/1.1 422 Unprocessable Entity
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 97
+ratelimit-reset: 60
+
+{
+  "code": "PROMO_CODE_INVALID",
+  "message": "Ce code promo n'existe pas.",
+  "details": {
+    "promoCode": "INEXISTANT",
+    "reason": "UNKNOWN"
+  }
+}
+
+
+$ curl -X POST http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders -H 'Content-Type: application/json' -d '{"userId":"b0000000-0000-4000-8000-000000000001","items":[{"menuItemId":"43339560-6c06-46e6-aedd-c1ad3fb916a5","quantity":2},{"menuItemId":"3f521d82-9a40-40c3-a24e-aafec8eae11c","quantity":1}],"promoCode":"NOEL2025"}'
+HTTP/1.1 422 Unprocessable Entity
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 96
+ratelimit-reset: 60
+
+{
+  "code": "PROMO_CODE_INVALID",
+  "message": "Ce code promo a expiré.",
+  "details": {
+    "promoCode": "NOEL2025",
+    "reason": "EXPIRED"
+  }
+}
+
+
+$ curl -X POST http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders -H 'Content-Type: application/json' -d '{"userId":"b0000000-0000-4000-8000-000000000001","items":[{"menuItemId":"43339560-6c06-46e6-aedd-c1ad3fb916a5","quantity":2},{"menuItemId":"3f521d82-9a40-40c3-a24e-aafec8eae11c","quantity":1}],"promoCode":"SUSPENDU"}'
+HTTP/1.1 422 Unprocessable Entity
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 95
+ratelimit-reset: 60
+
+{
+  "code": "PROMO_CODE_INVALID",
+  "message": "Ce code promo n'est plus actif.",
+  "details": {
+    "promoCode": "SUSPENDU",
+    "reason": "INACTIVE"
+  }
+}
+
+
+## 6. Montant fixe supérieur au panier (GROSLOT = 1 000 €) : le total ne devient jamais négatif
+$ curl -X POST http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders -H 'Content-Type: application/json' -d '{"userId":"b0000000-0000-4000-8000-000000000001","items":[{"menuItemId":"43339560-6c06-46e6-aedd-c1ad3fb916a5","quantity":2},{"menuItemId":"3f521d82-9a40-40c3-a24e-aafec8eae11c","quantity":1}],"promoCode":"groslot"}'
+HTTP/1.1 201 Created
+content-type: application/json
+location: /api/v1/orders/91a2c28a-6a58-4a42-b73b-af3fb65d1ca8
+ratelimit-limit: 100
+ratelimit-remaining: 94
+ratelimit-reset: 60
+
+{
+  "subtotalCents": 3310,
+  "deliveryFeeCents": 249,
+  "discountCents": 3310,
+  "totalCents": 249,
+  "promoCode": "GROSLOT"
+}
+
+
+## 7. Codes promo en base
+$ psql -c "SELECT code, discount_type, value, expires_at, is_active FROM promo_codes ORDER BY code"
+    code     | discount_type | value  |       expires_at       | is_active 
+-------------+---------------+--------+------------------------+-----------
+ BIENVENUE10 | PERCENTAGE    |     10 | 2027-12-31 23:59:59+00 | t
+ GROSLOT     | FIXED_AMOUNT  | 100000 | 2027-12-31 23:59:59+00 | t
+ MIAM5       | FIXED_AMOUNT  |    500 | 2027-12-31 23:59:59+00 | t
+ NOEL2025    | PERCENTAGE    |     20 | 2025-12-26 00:00:00+00 | t
+ SUSPENDU    | PERCENTAGE    |     15 | 2027-12-31 23:59:59+00 | f
+(5 rows)
+
+
