@@ -63,7 +63,7 @@ read -r I1 I2 <<< "$($PSQL -Atc "SELECT string_agg(id::text,' ') FROM (SELECT id
 |---|---------|--------------------------------|---------|
 | 0.1 | ✅ [`etape-0/capture-contrat.png`](etape-0/capture-contrat.png) | Le contrat dans Swagger UI : les 5 routes visibles | Navigateur sur <http://localhost:3000/docs> |
 | 0.1b | ✅ [`etape-0/capture-contrat-routes.png`](etape-0/capture-contrat-routes.png) | Les 5 routes regroupées par ressource (Orders, Payments, Users) | Swagger, sous l'en-tête |
-| 0.2 | `etape-0/capture-contrat-erreurs.png` | Une route dépliée avec ses réponses 400/404/409/422/429/500 et le schéma `ErrorResponse` | Swagger : déplier `POST /orders/{orderId}/payments` |
+| 0.2 | ✅ [`etape-0/capture-contrat-erreurs.png`](etape-0/capture-contrat-erreurs.png) | Une route dépliée avec ses réponses 400/404/409/422/429/500 et le schéma `ErrorResponse` | Swagger : déplier `POST /orders/{orderId}/payments` |
 | 1.1 | ✅ [`etape-1/capture-liste.png`](etape-1/capture-liste.png) | `GET /api/v1/orders` → 200, 20 éléments, `pagination.total` ≈ 5000 | `curl -s -i $API/api/v1/orders \| head -20` puis `curl -s $API/api/v1/orders \| jq '{n: (.data\|length), pagination}'` |
 | 1.2 | ✅ [`etape-1/capture-detail.png`](etape-1/capture-detail.png) | `GET /api/v1/orders/{id}` → 200 avec les lignes | `curl -s -i $API/api/v1/orders/$($PSQL -Atc "SELECT id FROM orders LIMIT 1")` |
 | 1.3 | ✅ [`etape-1/capture-creation.png`](etape-1/capture-creation.png) | `POST …/restaurants/{id}/orders` → **201 Created** + en-tête `Location` | `curl -s -i -X POST $API/api/v1/restaurants/$R/orders -H 'Content-Type: application/json' -d "{\"userId\":\"$U\",\"items\":[{\"menuItemId\":\"$I1\",\"quantity\":2}]}"` |
@@ -93,7 +93,7 @@ read -r I1 I2 <<< "$($PSQL -Atc "SELECT string_agg(id::text,' ') FROM (SELECT id
 | 7.3 | ✅ [`etape-7/capture-promo-invalide.png`](etape-7/capture-promo-invalide.png) | Code expiré → 422 `PROMO_CODE_INVALID` | Même commande avec `"NOEL2025"` |
 | 8.1 | ✅ [`etape-8/capture-tests-verts.png`](etape-8/capture-tests-verts.png) | `npm test` : 52 tests verts | `npm test -- --reporter=verbose` (nécessite `postgres` et `redis` lancés) |
 | 8.2 | ✅ [`etape-8/capture-test-rouge.png`](etape-8/capture-test-rouge.png) | **Un test rouge après sabotage**, puis la restauration | `scripts/sabotage.sh pagination` (ou `idempotence`) : capturer la partie « Tests avec le code saboté » |
-| 8.3 | `etape-8/capture-tests-apres-restauration.png` | La fin du même script : 52 verts après restauration | Bas de la sortie de `scripts/sabotage.sh` |
+| 8.3 | ✅ inclus dans [`etape-8/capture-test-rouge.png`](etape-8/capture-test-rouge.png) | La fin du même script : 52 verts après restauration | Bas de la sortie de `scripts/sabotage.sh` |
 
 ### Étape 6 : lancer l'API en local (obligatoire pour les captures 6.x)
 

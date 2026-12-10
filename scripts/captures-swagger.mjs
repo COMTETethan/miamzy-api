@@ -102,6 +102,17 @@ function sideBySide(out, files) {
 const steps = [];
 const step = (id, fn) => steps.push({ id, fn });
 
+// ---------- Étape 0 : erreurs documentées dans le contrat (sans exécuter de requête) ----------
+step('0.2', async () => {
+  const id = OPS.payOrder;
+  await page.goto(`${API}/docs`, { waitUntil: 'networkidle0' });
+  await page.click(`${id} .opblock-summary`);
+  await page.waitForSelector(`${id} .responses-table`);
+  await sleep(300);
+  await (await page.$(id)).screenshot({ path: 'preuves/etape-0/capture-contrat-erreurs.png' });
+  console.log('  capture preuves/etape-0/capture-contrat-erreurs.png');
+});
+
 // ---------- Étape 1 ----------
 step('1.1', () => swagger('preuves/etape-1/capture-liste.png', 'listOrders', { scroll: 'bottom' }));
 step('1.2', async () => {
