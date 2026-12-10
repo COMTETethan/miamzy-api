@@ -52,6 +52,7 @@ async function fill(selector, value) {
 async function swagger(file, op, { params = {}, body, scroll = 'top', only = 'block', full = false } = {}) {
   const id = OPS[op];
   await page.goto(`${API}/docs`, { waitUntil: 'networkidle0' });
+  await page.waitForSelector('.opblock', { timeout: 15_000 });
   // Masque la documentation statique des réponses sous la réponse réelle (capture plus lisible).
   await page.addStyleTag({ content: '.responses-inner > table.responses-table { display: none !important; }' });
   await page.click(`${id} .opblock-summary`);
@@ -106,6 +107,7 @@ const step = (id, fn) => steps.push({ id, fn });
 step('0.2', async () => {
   const id = OPS.payOrder;
   await page.goto(`${API}/docs`, { waitUntil: 'networkidle0' });
+  await page.waitForSelector('.opblock', { timeout: 15_000 });
   await page.click(`${id} .opblock-summary`);
   await page.waitForSelector(`${id} .responses-table`);
   await sleep(300);
