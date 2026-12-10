@@ -1,0 +1,184 @@
+# Étape 1 — les cinq routes
+# Généré le 2026-11-20T10:45:34Z par ./scripts/preuves/etape-1.sh
+
+## 1. Lister les commandes (aperçu : nombre d'éléments, pagination, 1re commande)
+$ curl http://localhost:3000/api/v1/orders
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "nbElements": 20,
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 5000,
+    "totalPages": 250
+  },
+  "premiere": {
+    "id": "d3fb4865-8703-4ed4-800b-c8b49d87c5f5",
+    "status": "DELIVERED",
+    "restaurant": {
+      "id": "5381b165-de91-4c9d-bb99-5c456925ba82",
+      "name": "Moulin GIE — Libanais"
+    },
+    "user": {
+      "id": "cc687ca9-d3d0-4311-a27c-bc98ca9ba6b8",
+      "displayName": "Florian F."
+    },
+    "itemsCount": 3,
+    "subtotalCents": 3740,
+    "deliveryFeeCents": 249,
+    "totalCents": 3989,
+    "currency": "EUR",
+    "createdAt": "2026-11-01T10:07:47.286Z"
+  }
+}
+
+
+## 2. Consulter une commande
+$ curl http://localhost:3000/api/v1/orders/d3fb4865-8703-4ed4-800b-c8b49d87c5f5
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "id": "d3fb4865-8703-4ed4-800b-c8b49d87c5f5",
+  "status": "DELIVERED",
+  "restaurant": {
+    "id": "5381b165-de91-4c9d-bb99-5c456925ba82",
+    "name": "Moulin GIE — Libanais"
+  },
+  "user": {
+    "id": "cc687ca9-d3d0-4311-a27c-bc98ca9ba6b8",
+    "displayName": "Florian F."
+  },
+  "items": [
+    {
+      "id": "799365f7-d856-455e-a1fa-3562cfc8652f",
+      "menuItemId": "334a7ea8-93e8-4e3b-a01a-d4bdcc942888",
+      "name": "Baklava x3",
+      "unitPriceCents": 500,
+      "quantity": 2,
+      "lineTotalCents": 1000
+    },
+    {
+      "id": "b8660c5c-5a1d-4eaa-9b7f-d6aeb0bb0d92",
+      "menuItemId": "8cd29315-b713-4294-b83d-2f1c0727e28c",
+      "name": "Falafels x6",
+      "unitPriceCents": 720,
+      "quantity": 3,
+      "lineTotalCents": 2160
+    },
+    {
+      "id": "50f49979-1dfb-4c1f-a3a6-f267185a0188",
+      "menuItemId": "2a432625-cd04-47b7-becd-c65265107a6a",
+      "name": "Taboulé",
+      "unitPriceCents": 580,
+      "quantity": 1,
+      "lineTotalCents": 580
+    }
+  ],
+  "subtotalCents": 3740,
+  "deliveryFeeCents": 249,
+  "totalCents": 3989,
+  "currency": "EUR",
+  "createdAt": "2026-11-01T10:07:47.286Z",
+  "paidAt": "2026-11-01T10:12:06.286Z"
+}
+
+
+## 3. Créer une commande dans un restaurant (prix calculés côté serveur) → 201 + Location
+$ curl -X POST http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders -H 'Content-Type: application/json' -d '{"userId":"b0000000-0000-4000-8000-000000000001","items":[{"menuItemId":"43339560-6c06-46e6-aedd-c1ad3fb916a5","quantity":2},{"menuItemId":"3f521d82-9a40-40c3-a24e-aafec8eae11c","quantity":1}]}'
+HTTP/1.1 201 Created
+content-type: application/json
+location: /api/v1/orders/f0651aa1-c9f4-405a-a3da-3720a6c79e83
+
+{
+  "id": "f0651aa1-c9f4-405a-a3da-3720a6c79e83",
+  "status": "PENDING",
+  "restaurant": {
+    "id": "a0000000-0000-4000-8000-000000000001",
+    "name": "Marchal EI — Italien"
+  },
+  "user": {
+    "id": "b0000000-0000-4000-8000-000000000001",
+    "displayName": "Élisabeth V."
+  },
+  "items": [
+    {
+      "id": "520d7007-68da-459f-8045-ea593522fb59",
+      "menuItemId": "43339560-6c06-46e6-aedd-c1ad3fb916a5",
+      "name": "Burrata",
+      "unitPriceCents": 960,
+      "quantity": 2,
+      "lineTotalCents": 1920
+    },
+    {
+      "id": "b00fca13-b786-4a8c-8f84-5ab2a998eee6",
+      "menuItemId": "3f521d82-9a40-40c3-a24e-aafec8eae11c",
+      "name": "Lasagnes maison",
+      "unitPriceCents": 1390,
+      "quantity": 1,
+      "lineTotalCents": 1390
+    }
+  ],
+  "subtotalCents": 3310,
+  "deliveryFeeCents": 249,
+  "totalCents": 3559,
+  "currency": "EUR",
+  "createdAt": "2026-11-20T10:45:34.426Z",
+  "paidAt": null
+}
+
+## 3bis. La commande créée est bien persistée dans PostgreSQL
+$ psql -c "SELECT id, status, subtotal_cents, delivery_fee_cents, total_cents FROM orders WHERE id='f0651aa1-c9f4-405a-a3da-3720a6c79e83'"
+                  id                  | status  | subtotal_cents | delivery_fee_cents | total_cents 
+--------------------------------------+---------+----------------+--------------------+-------------
+ f0651aa1-c9f4-405a-a3da-3720a6c79e83 | PENDING |           3310 |                249 |        3559
+(1 row)
+
+
+$ psql -c "SELECT name, unit_price_cents, quantity, line_total_cents FROM order_items WHERE order_id='f0651aa1-c9f4-405a-a3da-3720a6c79e83' ORDER BY name"
+      name       | unit_price_cents | quantity | line_total_cents 
+-----------------+------------------+----------+------------------
+ Burrata         |              960 |        2 |             1920
+ Lasagnes maison |             1390 |        1 |             1390
+(2 rows)
+
+
+## 4. Payer la commande créée
+$ curl -X POST http://localhost:3000/api/v1/orders/f0651aa1-c9f4-405a-a3da-3720a6c79e83/payments -H Content-Type: application/json -H Idempotency-Key: demo-etape1-f0651aa1-c9f4-405a-a3da-3720a6c79e83 -d {"method":"CARD"}
+HTTP/1.1 201 Created
+Content-Type: application/json
+
+{
+  "id": "ac07d3bd-53a2-4eed-b114-0dfb59aca0e0",
+  "orderId": "f0651aa1-c9f4-405a-a3da-3720a6c79e83",
+  "amountCents": 3559,
+  "method": "CARD",
+  "status": "SUCCEEDED",
+  "createdAt": "2026-11-20T10:45:34.469Z",
+  "currency": "EUR"
+}
+
+
+$ psql -c "SELECT id, order_id, amount_cents, method, status FROM payments WHERE order_id='f0651aa1-c9f4-405a-a3da-3720a6c79e83'"
+                  id                  |               order_id               | amount_cents | method |  status   
+--------------------------------------+--------------------------------------+--------------+--------+-----------
+ ac07d3bd-53a2-4eed-b114-0dfb59aca0e0 | f0651aa1-c9f4-405a-a3da-3720a6c79e83 |         3559 | CARD   | SUCCEEDED
+(1 row)
+
+
+## 5. Consulter le profil d'un utilisateur
+$ curl http://localhost:3000/api/v1/users/b0000000-0000-4000-8000-000000000001/profile
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "id": "b0000000-0000-4000-8000-000000000001",
+  "firstName": "Élisabeth",
+  "displayName": "Élisabeth V.",
+  "memberSince": "2025-09-22T09:35:05.919Z",
+  "ordersCount": 102
+}
+
+

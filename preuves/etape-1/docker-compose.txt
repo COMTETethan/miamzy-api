@@ -1,0 +1,35 @@
+# API lancée par Docker Compose (image construite depuis le Dockerfile) — 2026-11-20T10:59:01Z
+$ docker compose ps
+SERVICE    IMAGE                STATUS                    PORTS
+api        miamzy-api           Up 11 seconds             127.0.0.1:3000->3000/tcp
+postgres   postgres:17-alpine   Up 17 minutes (healthy)   127.0.0.1:5440->5432/tcp
+redis      redis:7-alpine       Up 17 minutes (healthy)   127.0.0.1:6390->6379/tcp
+
+$ docker compose logs api
+For more information, see: https://pris.ly/prisma-config
+Prisma schema loaded from prisma/schema.prisma
+Datasource "db": PostgreSQL database "miamzy", schema "public" at "postgres:5432"
+3 migrations found in prisma/migrations
+No pending migrations to apply.
+{"level":"info","time":"2026-11-20T10:58:51.428Z","message":"API Miamzy démarrée","port":3000,"docs":"http://localhost:3000/docs"}
+
+$ curl -s -o /dev/null -w "%{http_code}" localhost:3000/health → 200
+$ curl -s -o /dev/null -w "%{http_code}" localhost:3000/api/v1/orders?limit=2 → 200
+$ curl -s -o /dev/null -w "%{http_code}" localhost:3000/api/v1/users/b0000000-0000-4000-8000-000000000001/profile → 200
+$ curl -s -o /dev/null -w "%{http_code}" localhost:3000/openapi.json → 200
+$ curl -s -o /dev/null -w "%{http_code}" localhost:3000/docs → 200
+
+$ curl -s localhost:3000/openapi.json | jq ".info | {title, version}"
+{"title":"Miamzy API","version":"1.1.0"}
+$ docker compose exec api npx prisma db seed
+Running seed command `tsx prisma/seed.ts` ...
+Seed Miamzy :
+  users            50 générés,      0 insérés (les autres existaient déjà)
+  restaurants      20 générés,      0 insérés (les autres existaient déjà)
+  menu_items      140 générés,      0 insérés (les autres existaient déjà)
+  orders         5000 générés,      0 insérés (les autres existaient déjà)
+  order_items   12450 générés,      0 insérés (les autres existaient déjà)
+  payments       3984 générés,      0 insérés (les autres existaient déjà)
+  promo_codes       5 générés,      0 insérés (les autres existaient déjà)
+Démo : restaurant a0000000-0000-4000-8000-000000000001, utilisateur b0000000-0000-4000-8000-000000000001
+🌱  The seed command has been executed.

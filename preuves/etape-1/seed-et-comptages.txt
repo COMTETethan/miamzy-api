@@ -1,0 +1,21 @@
+$ npx prisma db seed   # 2e exécution
+Seed Miamzy :
+  users            50 générés,      0 insérés (les autres existaient déjà)
+  restaurants      20 générés,      0 insérés (les autres existaient déjà)
+  menu_items      140 générés,      0 insérés (les autres existaient déjà)
+  orders         5000 générés,      0 insérés (les autres existaient déjà)
+  order_items   12450 générés,      0 insérés (les autres existaient déjà)
+  payments       3984 générés,      0 insérés (les autres existaient déjà)
+Démo : restaurant a0000000-0000-4000-8000-000000000001, utilisateur b0000000-0000-4000-8000-000000000001
+
+$ psql: comptage des tables
+ restaurants | users | menu_items | orders | order_items | payments 
+-------------+-------+------------+--------+-------------+----------
+          20 |    50 |        140 |   5000 |       12450 |     3984
+(1 row)
+
+ commandes_incoherentes 
+------------------------
+                      0
+(1 row)
+
