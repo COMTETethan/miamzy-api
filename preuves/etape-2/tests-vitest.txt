@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 /home/ethan/Documents/Ynov/M2/web-services/TP1
+
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  11:47:35
+   Duration  1.51s (transform 145ms, setup 0ms, import 286ms, tests 234ms, environment 0ms)
+

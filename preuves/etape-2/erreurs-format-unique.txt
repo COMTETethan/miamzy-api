@@ -1,0 +1,120 @@
+# Étape 2 — erreurs au format unique
+# Généré le 2026-11-20T10:47:35Z par ./scripts/preuves/etape-2.sh
+
+## 1. Commande inexistante → 404
+$ curl http://localhost:3000/api/v1/orders/00000000-0000-4000-8000-000000000000 
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+
+{
+  "error": {
+    "code": "ORDER_NOT_FOUND",
+    "message": "La commande demandée est introuvable.",
+    "details": null,
+    "timestamp": "2026-11-20T10:47:35.141Z",
+    "path": "/api/v1/orders/00000000-0000-4000-8000-000000000000"
+  }
+}
+
+
+## 2. Panier vide → 422 avec un message explicite
+$ curl -X POST http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders -H Content-Type:\ application/json -d \{\"userId\":\"b0000000-0000-4000-8000-000000000001\"\,\"items\":\[\]\} 
+HTTP/1.1 422 Unprocessable Entity
+Content-Type: application/json
+
+{
+  "error": {
+    "code": "EMPTY_CART",
+    "message": "Le panier est vide : ajoutez au moins un article dans « items ».",
+    "details": null,
+    "timestamp": "2026-11-20T10:47:35.156Z",
+    "path": "/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders"
+  }
+}
+
+
+## 3. JSON illisible → 400 (jamais 500)
+$ curl -X POST http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders -H Content-Type:\ application/json -d \{\"userId\":\ \"abc\"\,\ items:\ \[ 
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+
+{
+  "error": {
+    "code": "INVALID_JSON",
+    "message": "Le corps de la requête n'est pas un JSON valide.",
+    "details": null,
+    "timestamp": "2026-11-20T10:47:35.168Z",
+    "path": "/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders"
+  }
+}
+
+
+## 4. (bonus) Champs invalides → 400 avec détail par champ
+$ curl -X POST http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders -H Content-Type:\ application/json -d \{\"userId\":\"pas-un-uuid\"\,\"items\":\[\{\"menuItemId\":\"x\"\,\"quantity\":0\}\]\} 
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "La requête contient des données invalides.",
+    "details": [
+      {
+        "location": "body",
+        "path": "userId",
+        "message": "userId doit être un UUID."
+      },
+      {
+        "location": "body",
+        "path": "items.0.menuItemId",
+        "message": "menuItemId doit être un UUID."
+      },
+      {
+        "location": "body",
+        "path": "items.0.quantity",
+        "message": "Too small: expected number to be >=1"
+      }
+    ],
+    "timestamp": "2026-11-20T10:47:35.181Z",
+    "path": "/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders"
+  }
+}
+
+
+## 5. (bonus) Route inexistante → 404 au même format
+$ curl http://localhost:3000/api/v1/commandes 
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+
+{
+  "error": {
+    "code": "ROUTE_NOT_FOUND",
+    "message": "La route GET /api/v1/commandes n'existe pas.",
+    "details": null,
+    "timestamp": "2026-11-20T10:47:35.193Z",
+    "path": "/api/v1/commandes"
+  }
+}
+
+
+## 6. (bonus) Mauvais Content-Type → 415
+$ curl -X POST http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders -H Content-Type:\ text/plain -d bonjour 
+HTTP/1.1 415 Unsupported Media Type
+Content-Type: application/json
+
+{
+  "error": {
+    "code": "UNSUPPORTED_MEDIA_TYPE",
+    "message": "Le corps de la requête doit être envoyé en application/json.",
+    "details": null,
+    "timestamp": "2026-11-20T10:47:35.206Z",
+    "path": "/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders"
+  }
+}
+
+
+## Vérification : toutes les réponses ci-dessus ont exactement les clés error.{code,message,details,timestamp,path}
+[["error"],["code","details","message","path","timestamp"]]
+[["error"],["code","details","message","path","timestamp"]]
+[["error"],["code","details","message","path","timestamp"]]
+[["error"],["code","details","message","path","timestamp"]]
