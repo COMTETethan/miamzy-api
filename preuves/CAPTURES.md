@@ -4,6 +4,19 @@ Le sujet demande des **captures** comme preuves. Les fichiers `.txt` de ce dossi
 les sorties réelles ; les captures se prennent en rejouant les mêmes commandes (terminal, Bruno ou
 Swagger). Enregistrez chaque image dans le dossier de l'étape, avec le nom proposé.
 
+## Le plus simple : la séance guidée
+
+```bash
+cd TP1
+scripts/captures-guidees.sh        # ou scripts/captures-guidees.sh 4.1 pour reprendre à la capture 4.1
+```
+
+Mettez le terminal en plein écran. Pour chaque capture, le script affiche la commande et son
+résultat ; appuyez sur **Impr. écran** (mode « fenêtre »), revenez au terminal et appuyez sur
+**Entrée** : la capture est copiée automatiquement dans `preuves/<étape>/` avec le bon nom.
+`s` + Entrée passe une capture, `r` + Entrée relance la commande. Pour l'étape 6, le script
+arrête le conteneur `api`, lance `npm run dev`, puis remet le conteneur en route.
+
 ## Préparation (une fois)
 
 ```bash
