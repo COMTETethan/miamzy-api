@@ -1,0 +1,28 @@
+# Trois instances de l'API derrière le même PostgreSQL + Redis
+# Généré le 2026-11-20T10:54:11Z par ./scripts/preuves/multi-instances.sh
+
+Instances actives : 3000 3001 3002 
+
+## A. Rate limiting : 210 requêtes du MÊME client (127.0.0.3), réparties à tour de rôle sur les 3 instances
+   (avec un compteur local par instance, on aurait 3 × 70 = 210 succès ; avec Redis, la limite de 100 est globale)
+   instance :3000 → HTTP 200 × 34
+   instance :3000 → HTTP 429 × 36
+   instance :3001 → HTTP 200 × 33
+   instance :3001 → HTTP 429 × 37
+   instance :3002 → HTTP 200 × 33
+   instance :3002 → HTTP 429 × 37
+   Compteur Redis partagé : 210
+
+## B. Idempotence : 30 requêtes de paiement SIMULTANÉES, même clé, réparties sur les 3 instances
+   commande 6e3030ca-c549-47db-8abe-e10f1d4dfc56, clé 39e3a50f-e67f-46ec-a0e0-816deff8b21e
+   Codes HTTP reçus : 201 × 30 
+   Corps distincts reçus (sha256 → nombre) :
+     5a01c2cc7037428818b97f0ff71fb47c5743eab6bc474b7383c823f2b2cfb244 → 30 réponses
+   Corps : {"id":"c86c0d10-045c-4690-94ba-14f55ca458ca","orderId":"6e3030ca-c549-47db-8abe-e10f1d4dfc56","amountCents":1209,"currency":"EUR","method":"CARD","status":"SUCCEEDED","createdAt":"2026-11-20T10:54:13.645Z"}
+$ psql -c "SELECT count(*) AS paiements_en_base FROM payments WHERE order_id = '6e3030ca-c549-47db-8abe-e10f1d4dfc56'"
+ paiements_en_base 
+-------------------
+                 1
+(1 row)
+
+
