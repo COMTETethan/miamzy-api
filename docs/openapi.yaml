@@ -514,6 +514,13 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error:
+              code: UNSUPPORTED_MEDIA_TYPE
+              message: Le corps de la requête doit être envoyé en application/json.
+              details: null
+              timestamp: '2026-11-20T10:00:00.000Z'
+              path: /api/v1/restaurants/0b6e8f4c-2a39-4d6b-8c47-1a2b3c4d5e6f/orders
     UnprocessableEntity:
       description: |
         Requête bien formée mais refusée par les règles métier : `EMPTY_CART`, `UNKNOWN_USER`,
