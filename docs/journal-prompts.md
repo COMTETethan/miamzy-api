@@ -1,4 +1,4 @@
-# Journal de prompts — Groupe : ..............
+# Journal de prompts — Groupe : Groupe 1
 
 > IA utilisée : Claude (Claude Code), pour la partie 2 uniquement (la partie 1 se fait sans IA).
 > Le groupe a décidé, l'IA a exécuté. Les passages marqués **[à valider]** sont des propositions

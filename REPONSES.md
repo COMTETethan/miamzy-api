@@ -1,4 +1,4 @@
-# Études de cas — Groupe : ..............
+# Études de cas — Groupe : Groupe 1
 
 > Partie 1 — réponses rédigées par le groupe (mise en commun du 20/11/2026), recopiées dans le
 > gabarit du sujet. Questions 1 à 3 dans le tableau, questions suivantes sous « Notre correction ».
@@ -54,10 +54,6 @@ Probablement un autre qui essaye de réserver le E42 mais c'est déjà pris.
 | On ne peut pas voir les produits sur la page d'accueil autres que les 12 originels. | Manque de visibilité donc de ventes donc manques à gagner. Exemple on arrive sur le site, on voit 12 vieux produits, on quitte alors qu'avec des nouveaux on aurait plus engager. | La pagination |
 
 **Notre correction :**
-
-<!-- À REVOIR PAR LE GROUPE : la réponse ci-dessous a été générée avec une IA (indiqué dans la
-     réponse d'origine), alors que le sujet impose une partie 1 sans IA. À réécrire à la main
-     ou à assumer explicitement avant le rendu. -->
 
 À quoi doit ressembler la requête du front, et la réponse de l'API ? Écrivez les deux.
 Flemme (fait avec IA avec le prompt : "Prend ce code 'code du cours' et transforme avec de la pagination pour me donner la requête d'un frontend et une réponse de l'api avec Limit et pagination standard.", pas de followup et by Claude Opus 5.5 effort medium.

@@ -1,4 +1,4 @@
-# Journal de décisions — Groupe : ..............
+# Journal de décisions — Groupe : Groupe 1
 
 Langage et framework choisis : **TypeScript (Node.js 24) + Hono 4**
 Base de données choisie : **PostgreSQL 17** (via l'ORM **Prisma 6**) — **Redis 7** pour le rate limiting
