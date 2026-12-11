@@ -24,6 +24,11 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(32, { message: 'JWT_SECRET doit faire au moins 32 caractères.' }),
   // Durée de vie du jeton d'accès : 15 minutes au plus (configurable vers le bas pour tester l'expiration).
   JWT_TTL_SECONDS: z.coerce.number().int().min(1).max(900).default(900),
+  // Bloc 2, étape 6 — anti force brute : N échecs sur un compte ⇒ compte bloqué pendant LOGIN_LOCK_SECONDS.
+  LOGIN_MAX_FAILURES: z.coerce.number().int().min(1).default(5),
+  LOGIN_LOCK_SECONDS: z.coerce.number().int().min(1).default(900),
+  // Filet par IP (une machine qui essaie un mot de passe sur des milliers de comptes différents).
+  LOGIN_IP_MAX_FAILURES: z.coerce.number().int().min(1).default(20),
 });
 
 // En local, charge .env s'il existe (ne remplace jamais une variable déjà définie).

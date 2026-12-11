@@ -3,6 +3,7 @@ import { conflict } from '../../shared/errors/app-error.js';
 import { toAccountDto, type AccountDto } from '../users/users.dto.js';
 import { usersRepository } from '../users/users.repository.js';
 import type { LoginInput, RegisterInput } from './auth.schema.js';
+import { recordFailure, recordSuccess, type LoginAttempt } from './login-guard.js';
 import { hashPassword, verifyPassword } from './password.js';
 
 /** Crée un compte. Le rôle est IMPOSÉ par le serveur : CLIENT, quoi que contienne la requête. */
@@ -28,10 +29,15 @@ const getDummyHash = () => (dummyHash ??= hashPassword(crypto.randomUUID()));
 /** UN SEUL message, que le compte existe ou non : la réponse ne permet pas de savoir quels e-mails sont inscrits. */
 const invalidCredentials = () => unauthorized('INVALID_CREDENTIALS', 'E-mail ou mot de passe incorrect.');
 
-export async function login(input: LoginInput) {
+/** Le blocage (compte ou IP) est vérifié AVANT, par le contrôleur : un compte bloqué n'arrive jamais ici. */
+export async function login(input: LoginInput, attempt: LoginAttempt) {
   const user = await usersRepository.findCredentials(input.email);
   // Compte inconnu : on vérifie quand même un hash (même coût Argon2) avant de refuser.
   const valid = await verifyPassword(user?.passwordHash ?? (await getDummyHash()), input.password);
-  if (!user || !valid) throw invalidCredentials();
+  if (!user || !valid) {
+    await recordFailure(attempt);
+    throw invalidCredentials();
+  }
+  await recordSuccess(attempt);
   return signAccessToken(user);
 }
