@@ -27,6 +27,13 @@ enum PaymentStatus {
   SUCCEEDED
 }
 
+/// Rôles (bloc 2, étape 1). Un compte créé par l'API est TOUJOURS un client.
+enum UserRole {
+  CLIENT
+  COURIER
+  ADMIN
+}
+
 enum DiscountType {
   PERCENTAGE
   FIXED_AMOUNT
@@ -40,6 +47,7 @@ model User {
   email        String   @unique @db.VarChar(255)
   phone        String   @db.VarChar(30)
   passwordHash String   @map("password_hash") @db.VarChar(255)
+  role         UserRole @default(CLIENT)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
