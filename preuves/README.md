@@ -35,3 +35,7 @@ commandes de l'étape 1 ne contiennent pas encore `promoCode`/`discountCents` (a
 
 Le sujet demande aussi des captures d'écran : elles sont dans chaque dossier (`capture-*.png`), prises
 via Swagger UI. Leur liste et la façon de les régénérer sont dans [`CAPTURES.md`](CAPTURES.md).
+
+## Bloc 2
+
+Les preuves du bloc 2 (sécurité) sont dans [`bloc2/`](bloc2/README.md).
