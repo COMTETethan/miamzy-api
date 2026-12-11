@@ -149,7 +149,7 @@ régression détectée). Remplacé par un sabotage purement logique.
 
 > Rédigé à partir de la session de travail avec l'IA, **à relire par le groupe** : gardez ce que vous avez
 > vérifié, reformulez avec vos mots. La partie 1 du bloc 2 (`REPONSES-BLOC2.md`) est faite **sans IA** :
-> l'IA n'y a pas touché.
+> l'IA s'est contentée de recopier nos réponses (mises en commun sur Discord) telles quelles, sans en modifier le contenu.
 
 ## Prompt du bloc 2 (étapes 1 à 11)
 
