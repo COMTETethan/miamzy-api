@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { readJsonBody, validate } from '../../shared/validation/validate.js';
-import { createOrderBodySchema, listOrdersQuerySchema, orderIdParamSchema, restaurantIdParamSchema } from './orders.schema.js';
+import { createOrderBodySchema, listOrdersQuerySchema, orderIdParamSchema, restaurantIdParamSchema, updateStatusBodySchema } from './orders.schema.js';
 import * as ordersService from './orders.service.js';
 
 export async function listOrders(c: Context) {
@@ -19,4 +19,15 @@ export async function createOrder(c: Context) {
   const order = await ordersService.createOrder(c.get('principal'), restaurantId, body);
   c.header('Location', `/api/v1/orders/${order.id}`);
   return c.json(order, 201);
+}
+
+export async function listAllOrders(c: Context) {
+  const query = validate(listOrdersQuerySchema, c.req.query(), 'query');
+  return c.json(await ordersService.listAllOrders(query), 200);
+}
+
+export async function updateStatus(c: Context) {
+  const { orderId } = validate(orderIdParamSchema, c.req.param(), 'params');
+  const { status } = validate(updateStatusBodySchema, await readJsonBody(c), 'body');
+  return c.json(await ordersService.updateStatus(c.get('principal'), orderId, status), 200);
 }

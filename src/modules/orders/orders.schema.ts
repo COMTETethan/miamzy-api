@@ -43,3 +43,11 @@ export const createOrderBodySchema = z.object({
     .nullish(),
 });
 export type CreateOrderInput = z.output<typeof createOrderBodySchema>;
+
+/** Statuts connus. Le corps est lu comme une simple chaîne : une valeur inconnue est une erreur MÉTIER (422). */
+export const ORDER_STATUSES = ['PENDING', 'PAID', 'DELIVERED', 'CANCELLED'] as const;
+export type OrderStatusValue = (typeof ORDER_STATUSES)[number];
+
+export const updateStatusBodySchema = z.object({
+  status: z.string({ message: 'status est obligatoire.' }).trim().max(30),
+});

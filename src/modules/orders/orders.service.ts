@@ -1,10 +1,11 @@
 import type { Prisma } from '@prisma/client';
 import type { Principal } from '../../shared/auth/principal.js';
+import { forbidden } from '../../shared/auth/policy.js';
 import { unauthorized } from '../../shared/auth/tokens.js';
-import { notFound, unprocessable } from '../../shared/errors/app-error.js';
+import { conflict, notFound, unprocessable } from '../../shared/errors/app-error.js';
 import { toOrderDto, toOrderSummaryDto, type OrderDto } from './orders.mapper.js';
 import { catalogRepository, ordersRepository } from './orders.repository.js';
-import type { CreateOrderInput, ListOrdersQuery } from './orders.schema.js';
+import { ORDER_STATUSES, type CreateOrderInput, type ListOrdersQuery, type OrderStatusValue } from './orders.schema.js';
 import { resolvePromotion, type ApplicablePromotion } from '../promotions/promotions.service.js';
 import { computeTotals, priceLine, type PricedLine } from './pricing.js';
 
@@ -23,8 +24,16 @@ export function visibleOrders(principal: Principal): Prisma.OrderWhereInput {
   }
 }
 
-export async function listOrders(principal: Principal, { page, limit }: ListOrdersQuery) {
-  const where = visibleOrders(principal);
+export function listOrders(principal: Principal, query: ListOrdersQuery) {
+  return listOrdersWhere(visibleOrders(principal), query);
+}
+
+/** Route ADMIN : toutes les commandes de tous les clients (le rôle est contrôlé par la route). */
+export function listAllOrders(query: ListOrdersQuery) {
+  return listOrdersWhere({}, query);
+}
+
+async function listOrdersWhere(where: Prisma.OrderWhereInput, { page, limit }: ListOrdersQuery) {
   const [rows, total] = await Promise.all([ordersRepository.findPage(where, (page - 1) * limit, limit), ordersRepository.count(where)]);
   return {
     data: rows.map(toOrderSummaryDto),
@@ -79,4 +88,32 @@ export async function createOrder(principal: Principal, restaurantId: string, in
     items: lines,
   });
   return toOrderDto(row);
+}
+
+/**
+ * Transitions de statut autorisées, PAR RÔLE. Tout ce qui n'est pas listé est refusé.
+ * Livreur : il marque « livrée » une commande payée qu'il livre. Admin : livrer, ou annuler une commande non payée.
+ */
+const TRANSITIONS: Record<'COURIER' | 'ADMIN', Partial<Record<OrderStatusValue, OrderStatusValue[]>>> = {
+  COURIER: { DELIVERED: ['PAID'] },
+  ADMIN: { DELIVERED: ['PAID'], CANCELLED: ['PENDING'] },
+};
+
+export async function updateStatus(principal: Principal, orderId: string, rawStatus: string): Promise<OrderDto> {
+  if (principal.role === 'CLIENT') throw forbidden(); // déjà refusé par la route : seconde ligne de défense
+  const status = rawStatus.toUpperCase();
+  if (!ORDER_STATUSES.includes(status as OrderStatusValue)) {
+    throw unprocessable('INVALID_ORDER_STATUS', `Statut inconnu. Valeurs possibles : ${ORDER_STATUSES.join(', ')}.`, { allowed: ORDER_STATUSES });
+  }
+  const current = await ordersRepository.findVisible(orderId, visibleOrders(principal));
+  if (!current) throw notFound('ORDER_NOT_FOUND', 'La commande demandée est introuvable.');
+
+  const allowedFrom = TRANSITIONS[principal.role][status as OrderStatusValue] ?? [];
+  if (!allowedFrom.includes(current.status) || !(await ordersRepository.updateStatus(orderId, current.status, status))) {
+    throw conflict('INVALID_STATUS_TRANSITION', `Impossible de passer cette commande de ${current.status} à ${status}.`, {
+      from: current.status,
+      to: status,
+    });
+  }
+  return toOrderDto((await ordersRepository.findVisible(orderId, {}))!);
 }

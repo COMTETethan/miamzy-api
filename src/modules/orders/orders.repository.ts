@@ -85,6 +85,12 @@ export const ordersRepository = {
     return db.order.findFirst({ where: { id, ...visibility }, select: orderDetailSelect });
   },
 
+  /** Changement de statut CONDITIONNEL : n'aboutit que si la commande est encore dans l'état attendu. */
+  async updateStatus(id: string, from: string, to: string): Promise<boolean> {
+    const data = { status: to as 'DELIVERED' | 'CANCELLED' };
+    return (await prisma.order.updateMany({ where: { id, status: from as 'PAID' | 'PENDING' }, data })).count === 1;
+  },
+
   /** Création imbriquée commande + lignes : Prisma l'exécute dans UNE transaction (tout ou rien). */
   create(data: NewOrderData): Promise<OrderDetailRow> {
     const { items, ...order } = data;
