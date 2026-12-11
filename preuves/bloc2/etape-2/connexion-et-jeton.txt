@@ -1,17 +1,28 @@
 # Bloc 2, étape 2 — une connexion qui rend un jeton
-# Généré le 2026-12-11T09:32:48Z par scripts/preuves/bloc2/etape-2.sh
+# Généré le 2026-12-11T11:00:11Z par scripts/preuves/bloc2/etape-2.sh
 
 ## 1. Bons identifiants : 200 et un jeton signé
 $ curl -X POST http://localhost:3000/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"client1@miamzy.fr","password":"Miamzy-Demo-2026"}'
 HTTP/1.1 200 OK
 cache-control: no-store
 content-type: application/json
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: same-origin
+origin-agent-cluster: ?1
 ratelimit-limit: 100
-ratelimit-remaining: 91
-ratelimit-reset: 51
+ratelimit-remaining: 99
+ratelimit-reset: 60
+referrer-policy: no-referrer
+strict-transport-security: max-age=15552000; includeSubDomains
+x-content-type-options: nosniff
+x-dns-prefetch-control: off
+x-download-options: noopen
+x-frame-options: SAMEORIGIN
+x-permitted-cross-domain-policies: none
+x-xss-protection: 0
 
 {
-  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJyb2xlIjoiQ0xJRU5UIiwidHlwIjoiYWNjZXNzIiwiaXNzIjoibWlhbXp5LWFwaSIsImlhdCI6MTc5Njk4MTU2OCwiZXhwIjoxNzk2OTgyNDY4LCJqdGkiOiJkOTg1NWVkMy0xZWQ4LTRlNDQtYTNiZC0zZjI5MzQ5OTFmMzEifQ.0JbBescGV5lhGAVGfMu4FWwlsuDak6Ic8-oJwgGdlyY",
+  "accessToken": "eyJhbGciOiJIU…",
   "tokenType": "Bearer",
   "expiresIn": 900
 }
@@ -24,9 +35,9 @@ $ cut -d. -f2 <<< "$TOKEN" | base64 -d | jq
   "role": "CLIENT",
   "typ": "access",
   "iss": "miamzy-api",
-  "iat": 1796981568,
-  "exp": 1796982468,
-  "jti": "0fdcecf7-d634-41d8-8f36-293ee98e8265",
+  "iat": 1796986811,
+  "exp": 1796987711,
+  "jti": "b12588e7-7eaf-451e-ab6b-bc8ef620aba7",
   "exp - iat (s)": 900
 }
 
@@ -35,9 +46,20 @@ $ curl -X POST http://localhost:3000/api/v1/auth/login -H 'Content-Type: applica
 HTTP/1.1 401 Unauthorized
 cache-control: no-store
 content-type: application/json
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: same-origin
+origin-agent-cluster: ?1
 ratelimit-limit: 100
-ratelimit-remaining: 89
-ratelimit-reset: 51
+ratelimit-remaining: 97
+ratelimit-reset: 60
+referrer-policy: no-referrer
+strict-transport-security: max-age=15552000; includeSubDomains
+x-content-type-options: nosniff
+x-dns-prefetch-control: off
+x-download-options: noopen
+x-frame-options: SAMEORIGIN
+x-permitted-cross-domain-policies: none
+x-xss-protection: 0
 
 "E-mail ou mot de passe incorrect."
 
@@ -46,9 +68,20 @@ $ curl -X POST http://localhost:3000/api/v1/auth/login -H 'Content-Type: applica
 HTTP/1.1 401 Unauthorized
 cache-control: no-store
 content-type: application/json
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: same-origin
+origin-agent-cluster: ?1
 ratelimit-limit: 100
-ratelimit-remaining: 88
-ratelimit-reset: 51
+ratelimit-remaining: 96
+ratelimit-reset: 60
+referrer-policy: no-referrer
+strict-transport-security: max-age=15552000; includeSubDomains
+x-content-type-options: nosniff
+x-dns-prefetch-control: off
+x-download-options: noopen
+x-frame-options: SAMEORIGIN
+x-permitted-cross-domain-policies: none
+x-xss-protection: 0
 
 "E-mail ou mot de passe incorrect."
 
@@ -63,17 +96,28 @@ GET    /api/v1/users/b0000000-0000-4000-8000-000000000001/profile               
 $ curl http://localhost:3000/api/v1/orders
 HTTP/1.1 401 Unauthorized
 content-type: application/json
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: same-origin
+origin-agent-cluster: ?1
 ratelimit-limit: 100
-ratelimit-remaining: 82
-ratelimit-reset: 51
+ratelimit-remaining: 90
+ratelimit-reset: 60
+referrer-policy: no-referrer
+strict-transport-security: max-age=15552000; includeSubDomains
 www-authenticate: Bearer realm="miamzy"
+x-content-type-options: nosniff
+x-dns-prefetch-control: off
+x-download-options: noopen
+x-frame-options: SAMEORIGIN
+x-permitted-cross-domain-policies: none
+x-xss-protection: 0
 
 {
   "error": {
     "code": "AUTHENTICATION_REQUIRED",
     "message": "Authentification requise : envoyez « Authorization: Bearer <jeton> ».",
     "details": null,
-    "timestamp": "2026-12-11T09:32:48.958Z",
+    "timestamp": "2026-12-11T11:00:11.844Z",
     "path": "/api/v1/orders"
   }
 }
@@ -83,16 +127,27 @@ www-authenticate: Bearer realm="miamzy"
 $ curl 'http://localhost:3000/api/v1/orders?limit=1' -H 'Authorization: Bearer eyJhbGciOiJIU…'
 HTTP/1.1 200 OK
 content-type: application/json
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: same-origin
+origin-agent-cluster: ?1
 ratelimit-limit: 100
-ratelimit-remaining: 81
-ratelimit-reset: 51
+ratelimit-remaining: 89
+ratelimit-reset: 60
+referrer-policy: no-referrer
+strict-transport-security: max-age=15552000; includeSubDomains
+x-content-type-options: nosniff
+x-dns-prefetch-control: off
+x-download-options: noopen
+x-frame-options: SAMEORIGIN
+x-permitted-cross-domain-policies: none
+x-xss-protection: 0
 
 {
   "pagination": {
     "page": 1,
     "limit": 1,
-    "total": 147,
-    "totalPages": 147
+    "total": 155,
+    "totalPages": 155
   }
 }
 
@@ -105,17 +160,28 @@ $ sleep 4
 $ curl 'http://localhost:3001/api/v1/orders?limit=1' -H 'Authorization: Bearer eyJhbGciOiJIU…'
 HTTP/1.1 401 Unauthorized
 content-type: application/json
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: same-origin
+origin-agent-cluster: ?1
 ratelimit-limit: 100
-ratelimit-remaining: 78
-ratelimit-reset: 46
+ratelimit-remaining: 86
+ratelimit-reset: 56
+referrer-policy: no-referrer
+strict-transport-security: max-age=15552000; includeSubDomains
 www-authenticate: Bearer realm="miamzy", error="invalid_token"
+x-content-type-options: nosniff
+x-dns-prefetch-control: off
+x-download-options: noopen
+x-frame-options: SAMEORIGIN
+x-permitted-cross-domain-policies: none
+x-xss-protection: 0
 
 {
   "error": {
     "code": "TOKEN_EXPIRED",
     "message": "Le jeton a expiré : reconnectez-vous.",
     "details": null,
-    "timestamp": "2026-12-11T09:32:53.324Z",
+    "timestamp": "2026-12-11T11:00:16.477Z",
     "path": "/api/v1/orders"
   }
 }
