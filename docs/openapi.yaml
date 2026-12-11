@@ -26,7 +26,9 @@ info:
 
     **Historique du contrat**
 
-    - `2.0.0` (bloc 2, étape 2) — authentification obligatoire. Changement **cassant** (une requête
+    - `2.0.0` (bloc 2) — authentification obligatoire et données cloisonnées par propriétaire
+      (étape 4 : `userId` retiré du corps de création de commande, `GET /users/me` ajouté).
+      Détail de l'étape 2 : authentification obligatoire. Changement **cassant** (une requête
       sans jeton reçoit désormais `401`), assumé car l'API n'avait pas encore de clients en
       production ; les chemins `/api/v1` sont conservés. Routes **ajoutées** : inscription et connexion.
 
@@ -116,8 +118,11 @@ paths:
     get:
       tags: [Orders]
       operationId: listOrders
-      summary: Lister les commandes (paginé)
+      summary: Lister les commandes visibles par l'appelant (paginé)
       description: |
+        **Visibilité (bloc 2)** : un client ne reçoit que **ses** commandes, un livreur celles qu'il
+        livre, un admin toutes. L'identité vient du jeton, jamais d'un paramètre.
+
         Pagination par numéro de page, réalisée **en base** (`LIMIT`/`OFFSET`).
         Ordre déterministe : `createdAt` décroissant puis `id` décroissant.
         `limit` vaut 20 par défaut ; toute valeur supérieure à 100 est **plafonnée à 100**
@@ -145,6 +150,9 @@ paths:
       tags: [Orders]
       operationId: getOrder
       summary: Consulter une commande
+      description: |
+        Mêmes règles de visibilité que la liste. La commande d'un autre renvoie **404**, comme une
+        commande inexistante : on ne révèle pas qu'elle existe.
       parameters:
         - $ref: '#/components/parameters/OrderId'
       responses:
@@ -260,12 +268,30 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /api/v1/users/me:
+    get:
+      tags: [Users]
+      operationId: getMe
+      summary: Mon compte (déduit du jeton)
+      responses:
+        '200':
+          description: Le compte de l'appelant (avec son e-mail, sans mot de passe).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /api/v1/users/{userId}/profile:
     get:
       tags: [Users]
       operationId: getUserProfile
-      summary: Consulter le profil public d'un utilisateur
+      summary: Consulter un profil (le sien ; tous pour un admin)
       description: |
+        **Bloc 2** : seul le propriétaire (ou un admin) peut lire un profil. Le profil d'un autre
+        renvoie **404**, comme un profil inexistant.
+
         Ne renvoie **jamais** l'e-mail, le téléphone ni le mot de passe (même haché).
         La réponse est construite par liste blanche de champs (DTO) : une colonne ajoutée demain
         à la table `users` n'est pas exposée automatiquement.
@@ -297,6 +323,10 @@ paths:
         **Limite : 20 requêtes / 60 s par livreur** (le rythme normal est de 12). Au-delà : `429` avec
         `Retry-After`. Cette limite est propre à chaque livreur : un livreur bloqué n'affecte ni les
         autres livreurs ni l'adresse IP qu'ils partagent.
+
+        **Bloc 2** : seul le livreur lui-même (compte rôle `COURIER` rattaché à la fiche) envoie sa
+        position ; la fiche d'un autre livreur renvoie `404`. La limite est comptée sur l'identité
+        **du jeton**, plus sur l'URL : un tiers ne peut plus épuiser le quota d'un livreur.
       parameters:
         - $ref: '#/components/parameters/CourierId'
       requestBody:
@@ -327,6 +357,9 @@ paths:
       description: |
         `404 COURIER_NOT_FOUND` si le livreur n'existe pas, `404 COURIER_POSITION_UNKNOWN` s'il n'a
         pas encore envoyé de position. Soumis à la limite générale par IP (100 requêtes / 60 s).
+
+        **Bloc 2** : lisible par le livreur lui-même, un admin, et le client dont ce livreur livre une
+        commande payée. Pour tout autre appelant, `404 COURIER_NOT_FOUND`.
       parameters:
         - $ref: '#/components/parameters/CourierId'
       responses:
@@ -516,13 +549,11 @@ components:
 
     CreateOrderRequest:
       type: object
-      required: [userId, items]
-      additionalProperties: false
+      required: [items]
+      description: |
+        La commande est créée pour l'utilisateur **du jeton** (bloc 2) : `userId` ne fait plus partie
+        du corps. Les champs non prévus (`userId`, un prix, une réduction…) sont **ignorés**.
       properties:
-        userId:
-          type: string
-          format: uuid
-          description: Utilisateur qui commande (temporaire, en attendant l'authentification).
         items:
           type: array
           description: Panier. Ne doit pas être vide (sinon `422 EMPTY_CART`). Pas de doublon de `menuItemId`.
