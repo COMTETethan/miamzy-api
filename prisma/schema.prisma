@@ -53,6 +53,9 @@ model User {
 
   orders          Order[]
   idempotencyKeys IdempotencyKey[]
+  // Bloc 2, étape 4 : commandes que ce compte (rôle COURIER) livre, et sa fiche livreur.
+  deliveries      Order[]          @relation("OrderCourier")
+  courierProfile  Courier?
 
   @@map("users")
 }
@@ -96,11 +99,14 @@ model Order {
   // Étape 7 (ajout rétrocompatible) : réduction appliquée et code promo utilisé.
   discountCents    Int         @default(0) @map("discount_cents")
   promoCodeId      String?     @map("promo_code_id") @db.Uuid
+  // Bloc 2, étape 4 : compte du livreur chargé de la commande (nullable : pas encore attribuée).
+  courierId        String?     @map("courier_id") @db.Uuid
   createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
   paidAt           DateTime?   @map("paid_at") @db.Timestamptz(3)
 
   user       User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  courier    User?       @relation("OrderCourier", fields: [courierId], references: [id], onDelete: SetNull)
   restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
   items      OrderItem[]
   payment    Payment?
@@ -109,6 +115,7 @@ model Order {
   // Index composite pour la pagination déterministe (ORDER BY created_at DESC, id DESC).
   @@index([createdAt(sort: Desc), id(sort: Desc)])
   @@index([userId])
+  @@index([courierId])
   @@index([restaurantId])
   @@index([promoCodeId])
   @@map("orders")
@@ -172,8 +179,11 @@ model IdempotencyKey {
 model Courier {
   id        String   @id @default(uuid()) @db.Uuid
   firstName String   @map("first_name") @db.VarChar(100)
+  // Bloc 2, étape 4 : compte (rôle COURIER) qui a le droit d'envoyer la position de ce livreur.
+  userId    String?  @unique @map("user_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  user     User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
   position CourierPosition?
 
   @@map("couriers")

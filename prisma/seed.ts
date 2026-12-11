@@ -47,8 +47,9 @@ const PROMO_CODES: Prisma.PromoCodeCreateManyInput[] = [
 
 // Livreurs de démonstration (étape 9) : deux livreurs pour la démo « un téléphone qui bugue ».
 const COURIERS: Prisma.CourierCreateManyInput[] = [
-  { id: 'd0000000-0000-4000-8000-000000000001', firstName: 'Léa', createdAt: new Date('2026-01-05T09:00:00.000Z') },
-  { id: 'd0000000-0000-4000-8000-000000000002', firstName: 'Karim', createdAt: new Date('2026-01-05T09:00:00.000Z') },
+  // userId (bloc 2) : compte livreur autorisé à envoyer cette position.
+  { id: 'd0000000-0000-4000-8000-000000000001', firstName: 'Léa', userId: 'e0000000-0000-4000-8000-000000000001', createdAt: new Date('2026-01-05T09:00:00.000Z') },
+  { id: 'd0000000-0000-4000-8000-000000000002', firstName: 'Karim', userId: 'e0000000-0000-4000-8000-000000000002', createdAt: new Date('2026-01-05T09:00:00.000Z') },
 ];
 
 /**
@@ -185,6 +186,24 @@ async function upsertDemoAccounts(users: Prisma.UserCreateManyInput[]) {
   console.log(`  ${'demo'.padEnd(12)} ${String(demoEmails.size).padStart(6)} comptes de démo à jour`);
 }
 
+/**
+ * Bloc 2, étape 4 : chaque commande payée ou livrée est attribuée à un livreur (en alternance, sans aléa).
+ * Écrit aussi dans une base déjà remplie : seules les commandes sans livreur sont modifiées.
+ */
+async function assignCouriers(orders: Prisma.OrderCreateManyInput[]) {
+  const couriers = [DEMO_ACCOUNTS.courier1.id, DEMO_ACCOUNTS.courier2.id];
+  const delivered = orders.filter((o) => o.status === 'PAID' || o.status === 'DELIVERED');
+  let assigned = 0;
+  for (const [index, courierId] of couriers.entries()) {
+    const ids = delivered.filter((_, i) => i % couriers.length === index).map((o) => o.id!);
+    assigned += (await prisma.order.updateMany({ where: { id: { in: ids }, courierId: null }, data: { courierId } })).count;
+  }
+  for (const courier of COURIERS) {
+    await prisma.courier.updateMany({ where: { id: courier.id!, userId: null }, data: { userId: courier.userId! } });
+  }
+  console.log(`  ${'livraisons'.padEnd(12)} ${String(delivered.length).padStart(6)} commandes livrées, ${String(assigned).padStart(6)} attribuées maintenant`);
+}
+
 async function main() {
   faker.seed(2026);
   const users = await buildUsers();
@@ -208,6 +227,7 @@ async function main() {
   await insertInChunks('promo_codes', PROMO_CODES, (c) => prisma.promoCode.createMany({ data: c, skipDuplicates: true }));
   await upsertDemoAccounts(users);
   await insertInChunks('couriers', COURIERS, (c) => prisma.courier.createMany({ data: c, skipDuplicates: true }));
+  await assignCouriers(orders);
   console.log(`Démo : restaurant ${SEED.demoRestaurantId}, utilisateur ${SEED.demoUserId}`);
   console.log(`Comptes de démo (mot de passe : ${process.env.SEED_PASSWORD ? 'SEED_PASSWORD' : SEED.password}) :`);
   for (const [name, account] of Object.entries(DEMO_ACCOUNTS)) console.log(`  ${name.padEnd(9)} ${account.email}`);
