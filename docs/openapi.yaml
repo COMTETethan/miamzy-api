@@ -279,7 +279,110 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /api/v1/admin/partner-tokens:
+    post:
+      tags: [Admin]
+      operationId: createPartnerToken
+      summary: Émettre un jeton partenaire (lecture seule, un restaurant)
+      description: |
+        Réservée au rôle `ADMIN`. Le jeton n'autorise **qu'une chose** (`orders:read`) sur **un seul**
+        restaurant, pour `ttlDays` jours (90 au plus), et peut être révoqué à tout moment. Il est renvoyé
+        **une seule fois** : seules ses caractéristiques sont stockées.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [partnerName, restaurantId]
+              properties:
+                partnerName: { type: string, example: StatResto }
+                restaurantId: { type: string, format: uuid, example: a0000000-0000-4000-8000-000000000001 }
+                ttlDays: { type: integer, minimum: 1, maximum: 90, default: 30 }
+      responses:
+        '201':
+          description: Jeton émis.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PartnerToken'
+                  - type: object
+                    properties:
+                      accessToken: { type: string }
+                      tokenType: { type: string, enum: [Bearer] }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    get:
+      tags: [Admin]
+      operationId: listPartnerTokens
+      summary: Lister les jetons partenaires (sans les jetons eux-mêmes)
+      responses:
+        '200':
+          description: Jetons émis.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/PartnerToken' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/v1/admin/partner-tokens/{tokenId}:
+    delete:
+      tags: [Admin]
+      operationId: revokePartnerToken
+      summary: Révoquer un jeton partenaire (les autres ne sont pas touchés)
+      parameters:
+        - in: path
+          name: tokenId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Jeton révoqué ; il reçoit désormais `401 TOKEN_REVOKED`. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /api/v1/restaurants/{restaurantId}/orders:
+    get:
+      tags: [Restaurants]
+      operationId: listRestaurantOrders
+      summary: Commandes d'un restaurant (admin, ou jeton partenaire de ce restaurant)
+      description: |
+        Accessible à un **admin**, ou à un **jeton partenaire** `orders:read` émis pour **ce** restaurant.
+        Autre restaurant ⇒ `403`. Réponse minimale pour des statistiques : aucune donnée sur les clients.
+      parameters:
+        - $ref: '#/components/parameters/RestaurantId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Une page de commandes du restaurant.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/RestaurantOrder' } }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
     post:
       tags: [Orders]
       operationId: createOrder
@@ -524,7 +627,9 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Jeton obtenu par `POST /api/v1/auth/login` (HS256, 15 minutes).
+      description: |
+        Jeton obtenu par `POST /api/v1/auth/login` (HS256, 15 minutes), ou jeton **partenaire**
+        émis par un admin (`POST /admin/partner-tokens`, lecture seule d'un restaurant, révocable).
   parameters:
     CourierId:
       name: courierId
@@ -788,6 +893,31 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Restaurant' }
         pagination: { $ref: '#/components/schemas/Pagination' }
+    PartnerToken:
+      type: object
+      required: [id, partnerName, restaurantId, scopes, createdAt, expiresAt, revokedAt]
+      properties:
+        id: { type: string, format: uuid, description: Identifiant du jeton (son `jti`). }
+        partnerName: { type: string }
+        restaurantId: { type: string, format: uuid }
+        scopes: { type: array, items: { type: string, enum: ['orders:read'] } }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        revokedAt: { type: [string, 'null'], format: date-time }
+    RestaurantOrder:
+      type: object
+      description: Commande vue par un partenaire (statistiques) — sans aucune donnée client.
+      required: [id, status, itemsCount, subtotalCents, deliveryFeeCents, discountCents, totalCents, currency, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        itemsCount: { type: integer }
+        subtotalCents: { $ref: '#/components/schemas/Cents' }
+        deliveryFeeCents: { $ref: '#/components/schemas/Cents' }
+        discountCents: { $ref: '#/components/schemas/Cents' }
+        totalCents: { $ref: '#/components/schemas/Cents' }
+        currency: { $ref: '#/components/schemas/Currency' }
+        createdAt: { type: string, format: date-time }
     RegisterRequest:
       type: object
       required: [firstName, lastName, email, phone, password]
@@ -887,7 +1017,8 @@ components:
     Unauthorized:
       description: |
         Authentification refusée : `AUTHENTICATION_REQUIRED` (aucun jeton), `INVALID_TOKEN`
-        (signature, algorithme ou contenu invalide), `TOKEN_EXPIRED`, `INVALID_CREDENTIALS` (connexion).
+        (signature, algorithme ou contenu invalide), `TOKEN_EXPIRED`, `TOKEN_REVOKED` (jeton partenaire
+        révoqué), `INVALID_CREDENTIALS` (connexion).
       headers:
         WWW-Authenticate: { schema: { type: string }, description: 'Bearer realm="miamzy"' }
       content:
@@ -913,7 +1044,7 @@ components:
               timestamp: '2026-12-11T10:00:00.000Z'
               path: /api/v1/admin/orders
     NotFound:
-      description: Ressource inexistante (`ORDER_NOT_FOUND`, `RESTAURANT_NOT_FOUND`, `USER_NOT_FOUND`, `COURIER_NOT_FOUND`, `COURIER_POSITION_UNKNOWN`, `ROUTE_NOT_FOUND`).
+      description: Ressource inexistante (`PARTNER_TOKEN_NOT_FOUND`, `ORDER_NOT_FOUND`, `RESTAURANT_NOT_FOUND`, `USER_NOT_FOUND`, `COURIER_NOT_FOUND`, `COURIER_POSITION_UNKNOWN`, `ROUTE_NOT_FOUND`).
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
