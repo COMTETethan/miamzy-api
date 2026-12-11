@@ -19,7 +19,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "admin:create": "tsx scripts/create-admin.ts",
-    "env:init": "bash scripts/init-env.sh"
+    "env:init": "bash scripts/init-env.sh",
+    "test:security": "vitest run tests/security"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
