@@ -45,9 +45,9 @@ describe('Étape 9 — position des livreurs', () => {
     expect(get.body.accuracyMeters).toBeNull();
   });
 
-  it('refuse les coordonnées impossibles (400) sans rien écrire', async () => {
+  it('refuse les coordonnées impossibles (422) sans rien écrire', async () => {
     for (const body of [{ latitude: 91, longitude: 4 }, { latitude: 45, longitude: -181 }, { latitude: '45', longitude: 4 }, { latitude: 45 }, { latitude: 45, longitude: 4, vitesse: 3 }]) {
-      expectError(await send(FIXTURE.courierId, body), 400, 'VALIDATION_ERROR');
+      expectError(await send(FIXTURE.courierId, body), 422, 'VALIDATION_ERROR');
     }
     expect(await prisma.courierPosition.count()).toBe(0);
   });

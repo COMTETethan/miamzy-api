@@ -259,3 +259,50 @@ Preuves dans [`preuves/bloc2/`](../preuves/bloc2/).
 ## Étape 12 — Bonus : l'écran d'autorisation
 
 Non réalisé. Le jeton partenaire de l'étape 10 est émis par un admin, pas consenti par le client.
+
+## Compléments après le chapitre 2 du cours
+
+Après relecture du cours (« Sécuriser une API »), trois écarts entre le cours et notre API ont été corrigés.
+Preuves : [`preuves/bloc2/cours-chap2/`](../preuves/bloc2/cours-chap2/).
+
+### Un compte de base avec le minimum de droits (notion 7)
+
+- **Ce qu'on a décidé :**
+  - L'API se connecte avec un compte dédié, **`miamzy_app`** : `SELECT, INSERT, UPDATE, DELETE` sur les tables métier, rien d'autre. Il n'est propriétaire d'aucune table (donc ni `DROP` ni `ALTER`), n'a ni `TRUNCATE` ni `CREATE` sur le schéma, et n'a aucun accès à `_prisma_migrations`.
+  - Le compte **propriétaire** (`miamzy`) ne sert qu'aux migrations. Prisma utilise `directUrl` (`DIRECT_DATABASE_URL`) pour les migrations et `url` (`DATABASE_URL` = `miamzy_app`) pour l'API et le seed.
+  - Les droits sont dans un seul script SQL idempotent (`scripts/db/app-role.sql`), appliqué :
+    - à l'initialisation d'un volume neuf (`docker/02-app-role.sh`) ;
+    - après les migrations par le service Docker ponctuel `migrate` ;
+    - à la main sur une base existante (`npm run db:app-role`).
+
+    Les « default privileges » donnent automatiquement les mêmes droits aux tables créées par les futures migrations.
+  - Docker : `migrate` (compte propriétaire) applique les migrations puis les droits, et s'arrête. `api` démarre ensuite avec `miamzy_app` et **ne reçoit jamais le mot de passe propriétaire**.
+  - Le mot de passe `APP_DB_PASSWORD` est généré par `npm run env:init`, vit uniquement dans `.env` et doit être alphanumérique (au moins 24 caractères), ce qui empêche toute injection SQL par le script de droits.
+  - Les tests gardent le compte propriétaire sur leur base isolée : ils vident les tables avec `TRUNCATE` et modifient le schéma (test de la colonne `iban`).
+- **Pourquoi :**
+  - Si un attaquant prend la main sur l'API (injection oubliée, faille dans une dépendance), il hérite de ses droits sur la base. Avec le compte propriétaire, il pouvait supprimer les tables ou en créer pour exfiltrer des données. Avec `miamzy_app`, le pire possible est borné à ce que l'API sait déjà faire. Essai réel sur une base jetable : `DROP TABLE orders` ⇒ `must be owner of table orders`.
+- **Ce qu'on a écarté, et pourquoi :**
+  - Des droits par colonne (par exemple interdire `UPDATE` de `users.role`) : plus fin, mais à maintenir à chaque migration. La liste blanche applicative (étape 7) couvre ce cas.
+  - La Row Level Security (piste notée au TP 1) : le filtre de propriété est déjà dans chaque requête (étape 4). La RLS demanderait de transmettre l'utilisateur courant à chaque transaction.
+  - Limite connue : en développement, le compte propriétaire est aussi superutilisateur (image Docker officielle). En production, il ne devrait pas l'être non plus.
+
+### 422 pour une requête lisible mais invalide (notion 6)
+
+- **Ce qu'on a décidé :** un **corps JSON** lisible mais invalide (mauvais type, format, valeur hors liste) renvoie maintenant **`422 VALIDATION_ERROR`**, avec le détail des champs. **400** reste réservé à une requête **mal formée** : paramètre d'URL ou de requête invalide, en-tête invalide (`Idempotency-Key`), JSON illisible (`INVALID_JSON`). Le contrat passe en 2.1.0, et toutes les routes avec corps documentent la réponse 422.
+- **Pourquoi :** c'est la convention du cours (« 422 : requête lisible mais invalide ») et elle est cohérente avec nos 422 métier (`EMPTY_CART`, `INVALID_QUANTITY`). Le client distingue « je n'ai pas su lire ta requête » (400) de « je l'ai lue, mais son contenu est refusé » (422).
+- **Ce qu'on a écarté, et pourquoi :** garder 400 partout (décision du TP 1) : défendable, mais en désaccord avec le cours et avec nos propres 422 métier. Passer aussi les paramètres d'URL en 422 : un identifiant d'URL invalide désigne une ressource qui ne peut pas exister, la requête est mal formée.
+- **Conséquence sur le TP 1 :** trois tests attendaient 400 pour un corps invalide (coordonnées impossibles, données de commande invalides, code promo mal formé) ; ils attendent maintenant 422. Le format d'erreur et le code `VALIDATION_ERROR` sont inchangés.
+
+### Recherche automatique de secrets (notion 8)
+
+- **Ce qu'on a décidé :**
+  - **gitleaks** (image Docker, version figée) sur **tout l'historique** : `npm run secrets:scan` en local, et **à chaque push et pull request** en CI (`.github/workflows/secrets.yml`, `fetch-depth: 0`).
+  - Un **hook pre-commit** (`npm run hooks:install`) refuse un commit dont les fichiers ajoutés contiennent un secret (preuve : commit d'une fausse clé Stripe refusé).
+  - Premier passage : 30 alertes, **toutes dans les preuves**. Deux sortes :
+    - des `Idempotency-Key` (des UUID qui ne donnent aucun accès) : exception dans `.gitleaks.toml` ;
+    - des JWT de démonstration complets dans d'anciennes versions des preuves des étapes 2 à 4 : jetons de 15 minutes, expirés, ou volontairement falsifiés (étape 3). Un JWT ne révèle pas la clé qui le signe.
+
+    Les 14 empreintes historiques restantes sont acceptées une par une dans `.gitleaksignore`, avec leur justification. Pour la suite, les scripts de preuves abrègent les jetons **aussi dans les corps de réponse**.
+  - Vérification inverse : sur le dossier de travail, gitleaks trouve bien les trois secrets du fichier `.env` (non versionné). Le détecteur fonctionne.
+- **Pourquoi :** notre preuve de l'étape 9 était une recherche **manuelle** des secrets connus. Un outil automatique trouve aussi ceux qu'on ne connaît pas (une clé collée par erreur), et le hook les arrête **avant** qu'ils entrent dans l'historique, là où il faudrait sinon les changer.
+- **Ce qu'on a écarté, et pourquoi :** le secret scanning de GitHub (payant pour un dépôt privé) ; réécrire l'historique pour effacer les vieux jetons expirés (inutile, ils ne donnent plus aucun accès).

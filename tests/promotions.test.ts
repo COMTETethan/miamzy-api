@@ -68,8 +68,8 @@ describe('Étape 7 — codes promo sans casser l’existant', () => {
     expect(await prisma.order.count()).toBe(0);
   });
 
-  it('code mal formé → 400 VALIDATION_ERROR', async () => {
-    expectError(await order({ promoCode: 'x' }), 400, 'VALIDATION_ERROR');
+  it('code mal formé → 422 VALIDATION_ERROR', async () => {
+    expectError(await order({ promoCode: 'x' }), 422, 'VALIDATION_ERROR');
   });
 
   it('le client ne peut pas imposer sa réduction (champ non prévu ignoré, réduction calculée par le serveur)', async () => {

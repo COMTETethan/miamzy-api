@@ -1,0 +1,19 @@
+# Résultats gitleaks acceptés, un par ligne (empreinte commit:fichier:règle:ligne).
+# Tous viennent de versions ANCIENNES des preuves du bloc 2 (étapes 2 et 3), avant que les jetons y soient abrégés :
+#  - jetons d'accès de démonstration (comptes de démo), valables 15 minutes, expirés depuis le 11/12/2026 ;
+#  - jetons volontairement FALSIFIÉS de l'étape 3 (rôle modifié, alg: none, autre clé), refusés par l'API par construction.
+# Un JWT ne révèle pas la clé qui l'a signé (HMAC). La version actuelle des preuves n'en contient plus aucun complet.
+202a0ebd352bf6c3e925566153dca3b25accbb3e:preuves/bloc2/etape-3/jetons-falsifies.txt:curl-auth-header:26
+202a0ebd352bf6c3e925566153dca3b25accbb3e:preuves/bloc2/etape-3/jetons-falsifies.txt:curl-auth-header:45
+202a0ebd352bf6c3e925566153dca3b25accbb3e:preuves/bloc2/etape-3/jetons-falsifies.txt:curl-auth-header:64
+202a0ebd352bf6c3e925566153dca3b25accbb3e:preuves/bloc2/etape-3/jetons-falsifies.txt:curl-auth-header:7
+202a0ebd352bf6c3e925566153dca3b25accbb3e:preuves/bloc2/etape-3/jetons-falsifies.txt:jwt:26
+202a0ebd352bf6c3e925566153dca3b25accbb3e:preuves/bloc2/etape-3/jetons-falsifies.txt:jwt:45
+202a0ebd352bf6c3e925566153dca3b25accbb3e:preuves/bloc2/etape-3/jetons-falsifies.txt:jwt:64
+202a0ebd352bf6c3e925566153dca3b25accbb3e:preuves/bloc2/etape-3/jetons-falsifies.txt:jwt:7
+7dc2b256b425b4d87d2df61a0f6ac8f102377775:preuves/bloc2/etape-2/connexion-et-jeton.txt:jwt:14
+d09ab5991b3a4dbb6188cb3fdcc13b1b21c4cbd0:preuves/bloc2/etape-2/connexion-et-jeton.txt:curl-auth-header:102
+d09ab5991b3a4dbb6188cb3fdcc13b1b21c4cbd0:preuves/bloc2/etape-2/connexion-et-jeton.txt:curl-auth-header:83
+d09ab5991b3a4dbb6188cb3fdcc13b1b21c4cbd0:preuves/bloc2/etape-2/connexion-et-jeton.txt:jwt:105
+d09ab5991b3a4dbb6188cb3fdcc13b1b21c4cbd0:preuves/bloc2/etape-2/connexion-et-jeton.txt:jwt:14
+d09ab5991b3a4dbb6188cb3fdcc13b1b21c4cbd0:preuves/bloc2/etape-2/connexion-et-jeton.txt:jwt:83
