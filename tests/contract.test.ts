@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { FIXTURE, resetDatabase, seedFixtures } from './helpers/db.js';
-import { call, COURIER } from './helpers/http.js';
+import { ADMIN, call, COURIER } from './helpers/http.js';
 import { createPendingOrder } from './helpers/orders.js';
 
 interface Schema { required?: string[]; properties?: Record<string, unknown> }
@@ -68,6 +68,15 @@ describe('Contrat OpenAPI respecté par l’implémentation', () => {
     const res = await call('/api/v1/restaurants?q=burger');
     expectMatchesContract(res.body, 'RestaurantPage');
     expectMatchesContract(res.body.data[0], 'Restaurant');
+  });
+
+  it('POST /admin/partner-tokens → PartnerToken ; GET /restaurants/{id}/orders → RestaurantOrder', async () => {
+    const issued = await call('/api/v1/admin/partner-tokens', { method: 'POST', as: ADMIN, body: { partnerName: 'Contrat', restaurantId: FIXTURE.restaurantId } });
+    const { accessToken, tokenType, ...token } = issued.body;
+    expect([typeof accessToken, tokenType]).toEqual(['string', 'Bearer']);
+    expectMatchesContract(token, 'PartnerToken');
+    const orders = await call(`/api/v1/restaurants/${FIXTURE.restaurantId}/orders`, { token: accessToken });
+    expectMatchesContract(orders.body.data[0], 'RestaurantOrder');
   });
 
   it('erreurs → ErrorResponse', async () => {
