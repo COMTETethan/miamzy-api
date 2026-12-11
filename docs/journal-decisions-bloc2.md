@@ -226,3 +226,36 @@ Preuves dans [`preuves/bloc2/`](../preuves/bloc2/).
   - Une clé d'API fixe dans un en-tête `X-Api-Key` : sans limite de ressource ni de durée intégrée, c'est exactement le cas 4.
   - Une liste de révocation en mémoire : perdue au redémarrage et fausse avec plusieurs instances.
   - Tout OAuth 2 (serveur d'autorisation, `client_credentials`, écran de consentement) : le sujet demande seulement l'idée du jeton limité. L'écran de consentement est le bonus (étape 12), non fait.
+
+## Étape 11 — Les tests de sécurité
+
+- **Ce qu'on a décidé :**
+  - **57 tests d'attaque** dans `tests/security/`, au moins un par règle du cours, chacun **rejoue l'attaque** et vérifie le refus : le bon code d'erreur **et** l'absence de modification en base (pas de paiement créé, rôle inchangé, statut inchangé, table intacte…) :
+
+    | Règle | Fichier | Exemples d'attaques rejouées |
+    |-------|---------|------------------------------|
+    | Authentifier | `jetons.test.ts` | sans jeton, jeton expiré, sans `exp`, rôle modifié, `alg: none`, autre clé, HS512 |
+    | Autoriser l'accès aux données | `acces.test.ts` | commande, profil ou paiement d'un autre, commande « au nom » d'un autre, position d'un autre livreur |
+    | Autoriser par rôle, refus par défaut | `roles.test.ts` | route admin par un client, client qui se déclare livré, route ajoutée sans règle |
+    | Limiter les essais | `force-brute.test.ts` | 6 essais, changement d'IP, compte inconnu, pulvérisation, journaux sans mot de passe |
+    | Valider les entrées | `champs.test.ts` | `role: ADMIN`, prix imposé, quantité négative, statut inconnu |
+    | Ne jamais coller du texte dans du SQL | `injection.test.ts` | `' OR '1'='1`, `UNION`, `DROP TABLE`, jokers LIKE, SQL brut non paramétré |
+    | Protéger les secrets | `secrets.test.ts` | clé faible refusée, `.env` jamais commité, secrets absents de l'historique |
+    | Limiter les jetons | `partenaire.test.ts` | écriture avec un jeton lecture seule, autre restaurant, jeton falsifié ou révoqué |
+
+  - **Une seule commande** : `npm test` lance les 122 tests : les 62 du TP 1 (adaptés pour s'authentifier), 3 vérifications de contrat ajoutées pour les nouvelles routes, et les 57 attaques du bloc 2. `npm run test:security` ne lance que les attaques.
+  - **Comptes et jetons des tests** : les fixtures recréent avant chaque test deux clients, deux livreurs et un admin. Les jetons sont signés directement par `signAccessToken` avec une **clé générée aléatoirement à chaque lancement** (`vitest.config.ts`) : rapide, et sans secret écrit dans le dépôt. Les tests de connexion passent par la vraie route (`POST /auth/register` puis `/auth/login`) pour tester Argon2 et le blocage de bout en bout. Les jetons falsifiés sont fabriqués dans le test (base64url, `hono/jwt` avec une autre clé).
+  - Tous les tests du TP 1 passent toujours. Seuls changements : ils envoient un jeton, `userId` n'est plus dans le corps, et deux attentes reflètent des décisions du bloc 2 (champ non prévu ignoré au lieu de 400, quantité hors plage en 422).
+  - Le README explique comment lancer l'API (Docker ou local), les tests, créer les comptes de démo (`npm run db:seed`) et un admin (`npm run admin:create`).
+- **Pourquoi :**
+  - Une protection sans test disparaît au premier refactoring. Le test d'attaque est la preuve qu'elle existe **et** qu'elle tient encore.
+  - Vérifier seulement le code (403) ne suffit pas : une API pourrait répondre 403 *après* avoir écrit en base. Chaque test regarde aussi la base.
+  - Signer les jetons dans les tests plutôt que passer par la connexion évite 100 hachages Argon2 (lents exprès) et les blocages anti force brute entre tests.
+- **Ce qu'on a écarté, et pourquoi :**
+  - Tests contre l'API de dev (curl) : dépendants des données, non reproductibles. Les scripts de preuves servent à montrer, les tests à garantir.
+  - Un scanner automatique (OWASP ZAP) : utile en complément, mais il ne connaît pas nos règles métier (qui a le droit de payer quoi).
+  - Mocker Prisma : on ne verrait ni les contraintes, ni les filtres SQL réellement envoyés.
+
+## Étape 12 — Bonus : l'écran d'autorisation
+
+Non réalisé. Le jeton partenaire de l'étape 10 est émis par un admin, pas consenti par le client.
