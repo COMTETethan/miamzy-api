@@ -97,6 +97,11 @@ paths:
       description: |
         Route publique. Mauvais identifiants ⇒ `401 INVALID_CREDENTIALS`, avec le **même message**
         que le compte existe ou non.
+
+        **Anti force brute (étape 6)** : après **5 échecs** sur un même compte (ou 20 échecs depuis une
+        même IP), la connexion est bloquée **15 minutes** : `429 TOO_MANY_LOGIN_ATTEMPTS` avec
+        `Retry-After`, **même avec le bon mot de passe**. Une connexion réussie remet le compteur du
+        compte à zéro. Si le stockage des compteurs (Redis) est indisponible : `503 LOGIN_UNAVAILABLE`.
       security: []
       requestBody:
         required: true
@@ -113,7 +118,25 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '429':
+          description: Trop d'échecs de connexion sur ce compte ou depuis cette IP (`TOO_MANY_LOGIN_ATTEMPTS`).
+          headers:
+            Retry-After: { $ref: '#/components/headers/Retry-After' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              example:
+                error:
+                  code: TOO_MANY_LOGIN_ATTEMPTS
+                  message: Trop de tentatives de connexion. Réessayez dans 15 minute(s).
+                  details: { retryAfterSeconds: 900 }
+                  timestamp: '2026-12-11T10:00:00.000Z'
+                  path: /api/v1/auth/login
+        '503':
+          description: Connexion momentanément indisponible (`LOGIN_UNAVAILABLE`, compteurs anti force brute injoignables).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /api/v1/orders:
