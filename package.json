@@ -22,7 +22,8 @@
     "env:init": "bash scripts/init-env.sh",
     "test:security": "vitest run tests/security",
     "secrets:scan": "docker run --rm -v \"$PWD:/repo:ro\" zricethezav/gitleaks:v8.30.1 git /repo --no-banner --redact --config /repo/.gitleaks.toml --gitleaks-ignore-path /repo/.gitleaksignore",
-    "hooks:install": "cp scripts/git-hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit"
+    "hooks:install": "cp scripts/git-hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit",
+    "db:app-role": "bash scripts/db-app-role.sh"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
