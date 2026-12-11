@@ -52,6 +52,8 @@ tags:
     description: Commandes
   - name: Admin
     description: Routes réservées au rôle ADMIN
+  - name: Restaurants
+    description: Recherche de restaurants
   - name: Payments
     description: Paiements de commandes (idempotents)
   - name: Users
@@ -246,6 +248,34 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/v1/restaurants:
+    get:
+      tags: [Restaurants]
+      operationId: searchRestaurants
+      summary: Chercher des restaurants par nom
+      description: |
+        Recherche insensible à la casse sur le nom (`?q=piz` ⇒ les pizzerias). `q` est traité comme
+        du **texte** : requête SQL paramétrée (`ILIKE $1`), jokers `%` et `_` échappés.
+        `?q=' OR '1'='1` renvoie donc 0 résultat. Pagination comme `GET /orders`.
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 50 }
+          example: piz
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Restaurants trouvés.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RestaurantPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
 
@@ -742,6 +772,22 @@ components:
         accuracyMeters: { type: [number, 'null'], example: 8 }
         updatedAt: { type: string, format: date-time, description: Instant de réception par le serveur. }
 
+    Restaurant:
+      type: object
+      required: [id, name, city, deliveryFeeCents]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: Pizzeria Marchal EI }
+        city: { type: string, example: Lyon }
+        deliveryFeeCents: { $ref: '#/components/schemas/Cents' }
+    RestaurantPage:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Restaurant' }
+        pagination: { $ref: '#/components/schemas/Pagination' }
     RegisterRequest:
       type: object
       required: [firstName, lastName, email, phone, password]
