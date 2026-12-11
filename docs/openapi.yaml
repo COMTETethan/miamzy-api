@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Miamzy API
-  version: 1.2.0
+  version: 2.0.0
   description: |
     API REST de **Miamzy**, startup (fictive) de livraison de repas.
 
@@ -12,8 +12,10 @@ info:
     - **Dates** : chaînes **ISO 8601 en UTC** (`2026-11-20T10:00:00.000Z`).
     - **Identifiants** : UUID.
     - **Erreurs** : toujours le même format `ErrorResponse` (voir composants).
-    - **Authentification** : aucune pour l'instant (prévue dans un futur bloc). L'utilisateur
-      qui commande est donc fourni dans le corps (`userId`).
+    - **Authentification** (bloc 2) : toutes les routes exigent un jeton
+      `Authorization: Bearer <jeton>`, sauf `POST /auth/register` et `POST /auth/login`.
+      Le jeton (JWT HS256) dure **15 minutes** ; sans jeton, jeton invalide ou expiré ⇒ `401`.
+      Dans Swagger : bouton **Authorize**, coller le jeton obtenu par `POST /auth/login`.
     - **Rate limiting** : 100 requêtes / 60 s par adresse IP sur `/api/v1/*`. Les en-têtes
       `RateLimit-Limit`, `RateLimit-Remaining` et `RateLimit-Reset` sont renvoyés ; un dépassement
       renvoie `429` avec `Retry-After`.
@@ -23,6 +25,10 @@ info:
       sans ralentir les autres livreurs.
 
     **Historique du contrat**
+
+    - `2.0.0` (bloc 2, étape 2) — authentification obligatoire. Changement **cassant** (une requête
+      sans jeton reçoit désormais `401`), assumé car l'API n'avait pas encore de clients en
+      production ; les chemins `/api/v1` sont conservés. Routes **ajoutées** : inscription et connexion.
 
     - `1.2.0` (étape 9) — position des livreurs. Changement **rétrocompatible** : deux routes
       **ajoutées** (`PUT` et `GET /couriers/{courierId}/position`), aucune route existante modifiée.
@@ -35,7 +41,11 @@ info:
 servers:
   - url: http://localhost:3000
     description: Développement local
+security:
+  - bearerAuth: []
 tags:
+  - name: Auth
+    description: Inscription et connexion (les deux seules routes publiques)
   - name: Orders
     description: Commandes
   - name: Payments
@@ -46,6 +56,62 @@ tags:
     description: Position des livreurs (envoyée toutes les 5 s par leur téléphone)
 
 paths:
+  /api/v1/auth/register:
+    post:
+      tags: [Auth]
+      operationId: register
+      summary: Créer un compte (toujours avec le rôle CLIENT)
+      description: |
+        Route publique. Le rôle n'est **jamais** choisi par le client : tout champ autre que ceux du
+        schéma (`role`, `isAdmin`…) est ignoré, le compte créé est toujours `CLIENT`.
+        Le mot de passe est haché en Argon2id et n'apparaît dans aucune réponse.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Compte créé.
+          headers:
+            Location: { schema: { type: string }, description: URL du profil créé. }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Se connecter et obtenir un jeton d'accès (15 min)
+      description: |
+        Route publique. Mauvais identifiants ⇒ `401 INVALID_CREDENTIALS`, avec le **même message**
+        que le compte existe ou non.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+            example: { email: client1@miamzy.fr, password: Miamzy-Demo-2026 }
+      responses:
+        '200':
+          description: Jeton d'accès signé.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccessToken' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /api/v1/orders:
     get:
       tags: [Orders]
@@ -70,6 +136,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/OrderPage' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
 
@@ -87,6 +154,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Order' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -138,6 +206,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Order' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
@@ -183,6 +252,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Payment' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
@@ -208,6 +278,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PublicUserProfile' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -244,6 +315,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CourierPosition' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
@@ -264,11 +336,18 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CourierPosition' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Jeton obtenu par `POST /api/v1/auth/login` (HS256, 15 minutes).
   parameters:
     CourierId:
       name: courierId
@@ -514,6 +593,44 @@ components:
         accuracyMeters: { type: [number, 'null'], example: 8 }
         updatedAt: { type: string, format: date-time, description: Instant de réception par le serveur. }
 
+    RegisterRequest:
+      type: object
+      required: [firstName, lastName, email, phone, password]
+      description: Liste blanche. Tout autre champ (ex. `role`) est ignoré.
+      properties:
+        firstName: { type: string, maxLength: 100, example: Eve }
+        lastName: { type: string, maxLength: 100, example: Martin }
+        email: { type: string, format: email, example: eve.martin@exemple.fr }
+        phone: { type: string, example: '+33 6 12 34 56 78' }
+        password: { type: string, minLength: 12, maxLength: 128, format: password, example: un-mot-de-passe-solide }
+    Account:
+      type: object
+      description: Compte, renvoyé uniquement à son propriétaire. Jamais de mot de passe ni de hash.
+      required: [id, firstName, lastName, email, phone, role, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        createdAt: { type: string, format: date-time }
+    Role:
+      type: string
+      enum: [CLIENT, COURIER, ADMIN]
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+    AccessToken:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken: { type: string, description: 'JWT HS256 : sub (id), role, typ, iss, iat, exp, jti. Aucune donnée personnelle.' }
+        tokenType: { type: string, enum: [Bearer] }
+        expiresIn: { type: integer, description: Durée de vie en secondes (900 au plus)., example: 900 }
     ErrorResponse:
       type: object
       required: [error]
@@ -572,6 +689,22 @@ components:
                   details: null
                   timestamp: '2026-11-20T10:00:00.000Z'
                   path: /api/v1/orders/2a4e7d3c-9a63-4b1e-8a55-0c1f3a9b7e21/payments
+    Unauthorized:
+      description: |
+        Authentification refusée : `AUTHENTICATION_REQUIRED` (aucun jeton), `INVALID_TOKEN`
+        (signature, algorithme ou contenu invalide), `TOKEN_EXPIRED`, `INVALID_CREDENTIALS` (connexion).
+      headers:
+        WWW-Authenticate: { schema: { type: string }, description: 'Bearer realm="miamzy"' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error:
+              code: AUTHENTICATION_REQUIRED
+              message: "Authentification requise : envoyez « Authorization: Bearer <jeton> »."
+              details: null
+              timestamp: '2026-12-11T10:00:00.000Z'
+              path: /api/v1/orders
     NotFound:
       description: Ressource inexistante (`ORDER_NOT_FOUND`, `RESTAURANT_NOT_FOUND`, `USER_NOT_FOUND`, `COURIER_NOT_FOUND`, `COURIER_POSITION_UNKNOWN`, `ROUTE_NOT_FOUND`).
       content:
@@ -586,8 +719,8 @@ components:
               path: /api/v1/orders/00000000-0000-4000-8000-000000000000
     Conflict:
       description: |
-        Conflit : `IDEMPOTENCY_KEY_REUSED` (même clé, contenu différent) ou `ORDER_ALREADY_PAID`
-        (nouvelle clé sur une commande déjà payée).
+        Conflit : `IDEMPOTENCY_KEY_REUSED` (même clé, contenu différent), `ORDER_ALREADY_PAID`
+        (nouvelle clé sur une commande déjà payée), `EMAIL_ALREADY_USED` (inscription).
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
