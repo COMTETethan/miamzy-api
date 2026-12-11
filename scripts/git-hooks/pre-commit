@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Hook Git : refuse le commit si les fichiers AJOUTÉS (staged) contiennent un secret.
+# Installation : npm run hooks:install   (copie ce fichier dans .git/hooks/pre-commit)
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+if ! command -v docker > /dev/null; then echo "pre-commit : docker absent, recherche de secrets ignorée" >&2; exit 0; fi
+docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.30.1 \
+  git --pre-commit --staged --no-banner --redact --config /repo/.gitleaks.toml /repo || {
+  echo "✖ Secret détecté dans les fichiers à commiter : commit refusé. Retirez-le (et changez-le s'il a déjà circulé)." >&2
+  exit 1
+}
