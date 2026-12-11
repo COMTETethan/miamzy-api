@@ -50,6 +50,8 @@ tags:
     description: Inscription et connexion (les deux seules routes publiques)
   - name: Orders
     description: Commandes
+  - name: Admin
+    description: Routes réservées au rôle ADMIN
   - name: Payments
     description: Paiements de commandes (idempotents)
   - name: Users
@@ -167,6 +169,63 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /api/v1/orders/{orderId}/status:
+    patch:
+      tags: [Orders]
+      operationId: updateOrderStatus
+      summary: Changer le statut d'une commande (livreur, admin)
+      description: |
+        **Livreur** : passe à `DELIVERED` une commande `PAID` qu'il livre. **Admin** : `PAID → DELIVERED`
+        ou `PENDING → CANCELLED`. **Client** : `403`. Statut inconnu : `422 INVALID_ORDER_STATUS` ;
+        transition non autorisée : `409 INVALID_STATUS_TRANSITION` ; commande d'un autre livreur : `404`.
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, description: 'Valeurs : PENDING, PAID, DELIVERED, CANCELLED.', example: DELIVERED }
+      responses:
+        '200':
+          description: Commande mise à jour.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/v1/admin/orders:
+    get:
+      tags: [Admin]
+      operationId: listAllOrders
+      summary: Toutes les commandes de tous les clients (admin)
+      description: Réservée au rôle `ADMIN`. Client ou livreur ⇒ `403` ; sans jeton ⇒ `401`.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Une page de commandes, tous clients confondus.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /api/v1/restaurants/{restaurantId}/orders:
     post:
       tags: [Orders]
@@ -215,6 +274,7 @@ paths:
               schema: { $ref: '#/components/schemas/Order' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
@@ -261,6 +321,7 @@ paths:
               schema: { $ref: '#/components/schemas/Payment' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
@@ -346,6 +407,7 @@ paths:
               schema: { $ref: '#/components/schemas/CourierPosition' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
@@ -736,6 +798,18 @@ components:
               details: null
               timestamp: '2026-12-11T10:00:00.000Z'
               path: /api/v1/orders
+    Forbidden:
+      description: Authentifié, mais le rôle (ou le jeton partenaire) ne permet pas cette action (`FORBIDDEN`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error:
+              code: FORBIDDEN
+              message: "Vous n'avez pas le droit d'effectuer cette action."
+              details: null
+              timestamp: '2026-12-11T10:00:00.000Z'
+              path: /api/v1/admin/orders
     NotFound:
       description: Ressource inexistante (`ORDER_NOT_FOUND`, `RESTAURANT_NOT_FOUND`, `USER_NOT_FOUND`, `COURIER_NOT_FOUND`, `COURIER_POSITION_UNKNOWN`, `ROUTE_NOT_FOUND`).
       content:
@@ -750,7 +824,7 @@ components:
               path: /api/v1/orders/00000000-0000-4000-8000-000000000000
     Conflict:
       description: |
-        Conflit : `IDEMPOTENCY_KEY_REUSED` (même clé, contenu différent), `ORDER_ALREADY_PAID`
+        Conflit : `INVALID_STATUS_TRANSITION` (changement de statut non autorisé), `IDEMPOTENCY_KEY_REUSED` (même clé, contenu différent), `ORDER_ALREADY_PAID`
         (nouvelle clé sur une commande déjà payée), `EMAIL_ALREADY_USED` (inscription).
       content:
         application/json:
@@ -776,7 +850,7 @@ components:
               path: /api/v1/restaurants/0b6e8f4c-2a39-4d6b-8c47-1a2b3c4d5e6f/orders
     UnprocessableEntity:
       description: |
-        Requête bien formée mais refusée par les règles métier : `EMPTY_CART`, `UNKNOWN_USER`,
+        Requête bien formée mais refusée par les règles métier : `EMPTY_CART`, `INVALID_ORDER_STATUS`,
         `MENU_ITEM_NOT_IN_RESTAURANT`, `MENU_ITEM_UNAVAILABLE`, `ORDER_NOT_PAYABLE`,
         `PROMO_CODE_INVALID` (depuis 1.1.0 ; `details.reason` = `UNKNOWN`, `EXPIRED` ou `INACTIVE`).
       content:
