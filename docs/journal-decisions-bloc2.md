@@ -110,3 +110,26 @@ Preuves dans [`preuves/bloc2/`](../preuves/bloc2/).
   - Un middleware global avec une table « chemin → rôles » loin des routes : on ne voit plus la règle en lisant la route, et la table se désynchronise des chemins.
   - Contrôler le rôle dans chaque contrôleur (`if (role !== 'ADMIN')`) : facile à oublier, sans vérification automatique.
   - Une route d'attribution des commandes aux livreurs : non demandée. L'attribution est faite par le seed (et en base pour la preuve).
+
+## Étape 6 — Une connexion qu'on ne peut pas forcer
+
+- **Ce qu'on a décidé :**
+  - On compte les **échecs** de connexion **par compte ET par IP**, dans Redis (partagé entre instances, script Lua atomique comme au TP 1) :
+    - par **compte** (clé = empreinte SHA-256 de l'e-mail, l'adresse n'est pas stockée en clair) : **5 échecs ⇒ compte bloqué 15 minutes** ;
+    - par **IP** : 20 échecs (tous comptes confondus) ⇒ IP bloquée 15 minutes.
+  - Le blocage est vérifié **avant** le mot de passe : pendant le blocage, même le bon mot de passe reçoit **429 `TOO_MANY_LOGIN_ATTEMPTS`** avec `Retry-After` (en secondes). Le 5e échec pose (ou prolonge) le blocage à 15 minutes pleines.
+  - Une connexion réussie remet à zéro le compteur du compte, pas celui de l'IP.
+  - Un e-mail **inconnu** se bloque exactement comme un vrai compte : le blocage ne révèle pas quels comptes existent.
+  - Journaux : chaque échec écrit `{ message: "Échec de connexion", account: "c***@miamzy.fr", ip, accountFailures, ipFailures }`, le blocage écrit « Compte bloqué après trop d'échecs ». **Jamais le mot de passe tenté**, ni l'e-mail complet (preuve : `grep` du mot de passe tenté dans les journaux ⇒ 0 ; test automatique avec un espion sur le logger).
+  - Si Redis est injoignable : **fail-closed** sur la connexion (`503 LOGIN_UNAVAILABLE`), alors que le rate limiting général du TP 1 reste fail-open. Les jetons déjà émis continuent de fonctionner.
+  - Paramètres configurables : `LOGIN_MAX_FAILURES`, `LOGIN_LOCK_SECONDS`, `LOGIN_IP_MAX_FAILURES`.
+- **Pourquoi :**
+  - La limite du TP 1 (100 requêtes/min par IP) ne suffit pas : elle laisse 144 000 essais par jour sur un compte depuis une seule IP, et un attaquant avec 50 IP en a 50 fois plus. Elle ne compte pas non plus les échecs, seulement les requêtes.
+  - **Par compte** : c'est la seule façon d'arrêter un attaquant qui change d'IP à chaque essai (botnet, proxies). 5 essais suffisent largement à quelqu'un qui a fait une faute de frappe. 15 minutes ralentissent la force brute à 480 essais par jour au maximum, au lieu de millions.
+  - **Par IP** : contre la pulvérisation (« password spraying »), où l'on essaie *un* mot de passe courant sur des milliers de comptes. Le compteur par compte ne se déclencherait jamais. 20 laisse de la marge à une famille ou un bureau derrière la même IP.
+  - Fail-closed : sans compteur, la protection disparaît silencieusement ; on préfère un 503 temporaire sur une seule route.
+- **Ce qu'on a écarté, et pourquoi :**
+  - Compter par IP seulement : contourné en changeant d'IP.
+  - Blocage définitif ou déblocage par un admin : un attaquant pourrait bloquer pour de bon n'importe quel compte dont il connaît l'e-mail (déni de service). Limite connue, même avec 15 minutes : il peut garder un compte bloqué en réessayant toutes les 15 minutes. La parade (CAPTCHA, ou lien de déblocage envoyé par e-mail) dépasse le TP.
+  - Délai progressif (1 s, 2 s, 4 s…) : plus doux pour l'utilisateur, mais le sujet demande un 429 explicite après 5 échecs.
+  - Compteur dans PostgreSQL (colonne `failed_attempts`) : écriture en base à chaque essai, c'est-à-dire charger la base qu'on veut protéger. Redis a déjà l'expiration automatique.

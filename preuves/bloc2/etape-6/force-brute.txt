@@ -1,0 +1,133 @@
+# Bloc 2, étape 6 — une connexion qu'on ne peut pas forcer
+# Généré le 2026-12-11T09:34:50Z par scripts/preuves/bloc2/etape-6.sh
+
+## 1. La série de 6 appels sur le compte client2@miamzy.fr
+# appel 1 : mauvais mot de passe
+$ curl -X POST http://localhost:3000/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"client2@miamzy.fr","password":"essai-de-mot-de-passe-123-1"}'
+HTTP/1.1 401 Unauthorized
+cache-control: no-store
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 85
+ratelimit-reset: 29
+
+{
+  "code": "INVALID_CREDENTIALS",
+  "message": "E-mail ou mot de passe incorrect."
+}
+
+
+# appel 2 : mauvais mot de passe
+$ curl -X POST http://localhost:3000/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"client2@miamzy.fr","password":"essai-de-mot-de-passe-123-2"}'
+HTTP/1.1 401 Unauthorized
+cache-control: no-store
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 84
+ratelimit-reset: 29
+
+{
+  "code": "INVALID_CREDENTIALS",
+  "message": "E-mail ou mot de passe incorrect."
+}
+
+
+# appel 3 : mauvais mot de passe
+$ curl -X POST http://localhost:3000/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"client2@miamzy.fr","password":"essai-de-mot-de-passe-123-3"}'
+HTTP/1.1 401 Unauthorized
+cache-control: no-store
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 83
+ratelimit-reset: 29
+
+{
+  "code": "INVALID_CREDENTIALS",
+  "message": "E-mail ou mot de passe incorrect."
+}
+
+
+# appel 4 : mauvais mot de passe
+$ curl -X POST http://localhost:3000/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"client2@miamzy.fr","password":"essai-de-mot-de-passe-123-4"}'
+HTTP/1.1 401 Unauthorized
+cache-control: no-store
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 82
+ratelimit-reset: 29
+
+{
+  "code": "INVALID_CREDENTIALS",
+  "message": "E-mail ou mot de passe incorrect."
+}
+
+
+# appel 5 : mauvais mot de passe
+$ curl -X POST http://localhost:3000/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"client2@miamzy.fr","password":"essai-de-mot-de-passe-123-5"}'
+HTTP/1.1 401 Unauthorized
+cache-control: no-store
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 81
+ratelimit-reset: 29
+
+{
+  "code": "INVALID_CREDENTIALS",
+  "message": "E-mail ou mot de passe incorrect."
+}
+
+
+# appel 6 : le BON mot de passe, pendant le blocage
+$ curl -X POST http://localhost:3000/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"client2@miamzy.fr","password":"Miamzy-Demo-2026"}'
+HTTP/1.1 429 Too Many Requests
+cache-control: no-store
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 80
+ratelimit-reset: 29
+retry-after: 900
+
+{
+  "error": {
+    "code": "TOO_MANY_LOGIN_ATTEMPTS",
+    "message": "Trop de tentatives de connexion. Réessayez dans 15 minute(s).",
+    "details": {
+      "retryAfterSeconds": 900
+    },
+    "timestamp": "2026-12-11T09:34:50.973Z",
+    "path": "/api/v1/auth/login"
+  }
+}
+
+
+## 2. Le blocage vise le compte : un autre compte depuis la même machine se connecte
+$ curl -X POST http://localhost:3000/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"client1@miamzy.fr","password":"Miamzy-Demo-2026"}'
+HTTP/1.1 200 OK
+cache-control: no-store
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 79
+ratelimit-reset: 29
+
+{
+  "tokenType": "Bearer",
+  "expiresIn": 900
+}
+
+
+## 3. Compteurs dans Redis (l'e-mail n'y est pas en clair : empreinte SHA-256)
+login:fail:account:63e20bda5c24c66b8b375d53bd76b8ed = 5 échecs, expire dans 900 s
+login:fail:ip:::1 = 5 échecs, expire dans 899 s
+
+## 4. Journaux du serveur pendant la série : les échecs sont notés, sans le mot de passe tenté
+$ tail -n +17 /tmp/miamzy-api.log | grep -iE 'connexion|bloqué'
+{"level":"warn","time":"2026-12-11T09:34:50.843Z","message":"Échec de connexion","account":"c***@miamzy.fr","ip":"::1","accountFailures":1,"ipFailures":1}
+{"level":"warn","time":"2026-12-11T09:34:50.873Z","message":"Échec de connexion","account":"c***@miamzy.fr","ip":"::1","accountFailures":2,"ipFailures":2}
+{"level":"warn","time":"2026-12-11T09:34:50.903Z","message":"Échec de connexion","account":"c***@miamzy.fr","ip":"::1","accountFailures":3,"ipFailures":3}
+{"level":"warn","time":"2026-12-11T09:34:50.932Z","message":"Échec de connexion","account":"c***@miamzy.fr","ip":"::1","accountFailures":4,"ipFailures":4}
+{"level":"warn","time":"2026-12-11T09:34:50.962Z","message":"Échec de connexion","account":"c***@miamzy.fr","ip":"::1","accountFailures":5,"ipFailures":5}
+{"level":"warn","time":"2026-12-11T09:34:50.962Z","message":"Compte bloqué après trop d’échecs","account":"c***@miamzy.fr","ip":"::1","accountFailures":5,"ipFailures":5,"lockSeconds":900}
+{"level":"warn","time":"2026-12-11T09:34:50.973Z","message":"Connexion refusée : compte ou IP bloqué","account":"c***@miamzy.fr","ip":"::1","retryAfterSeconds":900}
+
+$ grep -c 'essai-de-mot-de-passe-123\|Miamzy-Demo-2026' /tmp/miamzy-api.log   # le mot de passe tenté, ou le vrai, apparaît-il ?
+0
