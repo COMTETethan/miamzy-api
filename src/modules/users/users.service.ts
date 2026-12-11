@@ -1,4 +1,4 @@
-import type { Principal } from '../../shared/auth/principal.js';
+import type { UserPrincipal as Principal } from '../../shared/auth/principal.js';
 import { notFound } from '../../shared/errors/app-error.js';
 import { toAccountDto, toPublicUserProfile, type AccountDto, type PublicUserProfileDto } from './users.dto.js';
 import { usersRepository } from './users.repository.js';

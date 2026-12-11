@@ -1,4 +1,4 @@
-import type { Principal } from '../../shared/auth/principal.js';
+import type { UserPrincipal as Principal } from '../../shared/auth/principal.js';
 import { notFound } from '../../shared/errors/app-error.js';
 import { couriersRepository, type PositionRow } from './couriers.repository.js';
 import type { PositionInput } from './couriers.schema.js';

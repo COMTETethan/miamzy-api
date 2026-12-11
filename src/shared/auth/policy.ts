@@ -1,6 +1,6 @@
 import type { Hono, MiddlewareHandler } from 'hono';
 import { AppError } from '../errors/app-error.js';
-import type { Role } from './principal.js';
+import type { Role, Scope } from './principal.js';
 
 /**
  * Règles d'accès déclarées ROUTE PAR ROUTE, à côté de la route (on lit qui a le droit en lisant la route).
@@ -9,6 +9,8 @@ import type { Role } from './principal.js';
 export interface Policy {
   /** Rôles autorisés (comptes utilisateurs). */
   roles?: readonly Role[];
+  /** Droits acceptés d'un jeton PARTENAIRE (étape 10). Absent ⇒ aucun jeton partenaire n'est accepté. */
+  scopes?: readonly Scope[];
   /** Route sans authentification (inscription, connexion). */
   public?: true;
 }
@@ -22,13 +24,23 @@ function tag(handler: MiddlewareHandler, policy: Policy): PolicyMiddleware {
   return Object.assign(handler, { [POLICY]: policy });
 }
 
-/** Autorise les rôles listés ; tout autre appelant authentifié reçoit 403. */
-export function allow(...roles: Role[]): MiddlewareHandler {
+/** Autorise les rôles listés et/ou les jetons partenaires portant l'un des droits listés ; sinon 403. */
+export function permit(policy: { roles?: readonly Role[]; scopes?: readonly Scope[] }): MiddlewareHandler {
+  const { roles = [], scopes = [] } = policy;
   return tag(async (c, next) => {
     const principal = c.get('principal');
-    if (!principal || !roles.includes(principal.role)) throw forbidden();
+    const allowed =
+      principal?.kind === 'user'
+        ? roles.includes(principal.role)
+        : principal?.kind === 'partner' && principal.scopes.some((scope) => scopes.includes(scope));
+    if (!allowed) throw forbidden();
     await next();
-  }, { roles });
+  }, policy);
+}
+
+/** Autorise les rôles listés (comptes utilisateurs uniquement : un jeton partenaire reçoit 403). */
+export function allow(...roles: Role[]): MiddlewareHandler {
+  return permit({ roles });
 }
 
 /** Marque explicitement une route comme publique (aucun jeton exigé). */

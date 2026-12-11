@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import type { Principal } from '../../shared/auth/principal.js';
+import type { Principal as AnyPrincipal, UserPrincipal as Principal } from '../../shared/auth/principal.js';
 import { forbidden } from '../../shared/auth/policy.js';
 import { unauthorized } from '../../shared/auth/tokens.js';
 import { conflict, notFound, unprocessable } from '../../shared/errors/app-error.js';
@@ -123,4 +123,32 @@ export async function updateStatus(principal: Principal, orderId: string, rawSta
     });
   }
   return toOrderDto((await ordersRepository.findVisible(orderId, {}))!);
+}
+
+/**
+ * Commandes d'UN restaurant (étape 10) : pour un admin, ou pour un jeton partenaire limité à CE restaurant.
+ * Un partenaire qui demande un autre restaurant reçoit 403 : son jeton ne couvre pas cette ressource.
+ * Réponse minimale : montants, statut, dates — rien sur les clients (une appli de statistiques n'en a pas besoin).
+ */
+export async function listRestaurantOrders(principal: AnyPrincipal, restaurantId: string, { page, limit }: ListOrdersQuery) {
+  if (principal.kind === 'partner' && principal.restaurantId !== restaurantId) throw forbidden();
+  if (!(await catalogRepository.findRestaurant(restaurantId))) throw notFound('RESTAURANT_NOT_FOUND', 'Le restaurant demandé est introuvable.');
+  const [rows, total] = await Promise.all([
+    ordersRepository.findRestaurantPage(restaurantId, (page - 1) * limit, limit),
+    ordersRepository.count({ restaurantId }),
+  ]);
+  return {
+    data: rows.map((row) => ({
+      id: row.id,
+      status: row.status,
+      itemsCount: row._count.items,
+      subtotalCents: row.subtotalCents,
+      deliveryFeeCents: row.deliveryFeeCents,
+      discountCents: row.discountCents,
+      totalCents: row.totalCents,
+      currency: 'EUR' as const,
+      createdAt: row.createdAt.toISOString(),
+    })),
+    pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+  };
 }

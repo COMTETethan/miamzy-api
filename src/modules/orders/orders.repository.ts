@@ -37,6 +37,19 @@ export const orderDetailSelect = {
   },
 } satisfies Prisma.OrderSelect;
 
+/** Vue « statistiques » d'une commande pour un partenaire : AUCUNE donnée sur le client (ni id, ni nom). */
+export const restaurantOrderSelect = {
+  id: true,
+  status: true,
+  subtotalCents: true,
+  deliveryFeeCents: true,
+  discountCents: true,
+  totalCents: true,
+  createdAt: true,
+  _count: { select: { items: true } },
+} satisfies Prisma.OrderSelect;
+export type RestaurantOrderRow = Prisma.OrderGetPayload<{ select: typeof restaurantOrderSelect }>;
+
 export type OrderSummaryRow = Prisma.OrderGetPayload<{ select: typeof orderSummarySelect }> & { itemsCount: number };
 export type OrderDetailRow = Prisma.OrderGetPayload<{ select: typeof orderDetailSelect }>;
 
@@ -70,6 +83,16 @@ export const ordersRepository = {
     });
     const countByOrder = new Map(counts.map((c) => [c.orderId, c._count._all]));
     return orders.map((o) => ({ ...o, itemsCount: countByOrder.get(o.id) ?? 0 }));
+  },
+
+  findRestaurantPage(restaurantId: string, skip: number, take: number): Promise<RestaurantOrderRow[]> {
+    return prisma.order.findMany({
+      where: { restaurantId },
+      skip,
+      take,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: restaurantOrderSelect,
+    });
   },
 
   count(where: Prisma.OrderWhereInput): Promise<number> {

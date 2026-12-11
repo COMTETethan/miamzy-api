@@ -1,4 +1,4 @@
-import type { Principal } from '../../shared/auth/principal.js';
+import type { UserPrincipal as Principal } from '../../shared/auth/principal.js';
 import { prisma, type Tx } from '../../shared/db/prisma.js';
 import { conflict, notFound, unprocessable } from '../../shared/errors/app-error.js';
 import { fingerprint, runIdempotent, type StoredResponse } from './idempotency.js';

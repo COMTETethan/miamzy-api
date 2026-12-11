@@ -4,6 +4,7 @@ import { authRoutes } from './modules/auth/auth.routes.js';
 import { courierReadRoutes, courierWriteRoutes } from './modules/couriers/couriers.routes.js';
 import { docsRoutes } from './modules/docs/docs.routes.js';
 import { adminOrdersRoutes, ordersRoutes } from './modules/orders/orders.routes.js';
+import { partnersRoutes } from './modules/partners/partners.routes.js';
 import { paymentsRoutes } from './modules/payments/payments.routes.js';
 import { restaurantsRoutes } from './modules/restaurants/restaurants.routes.js';
 import { usersRoutes } from './modules/users/users.routes.js';
@@ -56,7 +57,10 @@ export function createApp(options: AppOptions = {}) {
         windowSeconds: env.COURIER_RATE_LIMIT_WINDOW_SECONDS,
         trustProxy: env.TRUST_PROXY,
         keyPrefix: 'ratelimit:courier',
-        identify: (c) => `user:${c.get('principal').userId}`,
+        identify: (c) => {
+          const principal = c.get('principal');
+          return principal.kind === 'user' ? `user:${principal.userId}` : `partner:${principal.tokenId}`;
+        },
         ...options.courierRateLimit,
       }),
       // 2) Filet par IP, très large : empêche de balayer des milliers d'identifiants depuis une seule machine.
@@ -96,6 +100,7 @@ export function createApp(options: AppOptions = {}) {
   v1.route('/', usersRoutes);
   v1.route('/', restaurantsRoutes);
   v1.route('/', adminOrdersRoutes);
+  v1.route('/', partnersRoutes);
   app.route('/api/v1', v1);
   // Refus par défaut : l'API ne démarre pas si une route n'a pas de règle d'accès.
   assertEveryRouteHasPolicy(app);
