@@ -108,8 +108,9 @@ npm run env:init   # crée .env depuis .env.example avec des secrets ALÉATOIRES
 
 | Variable | Rôle | Défaut (`.env.example`) |
 |----------|------|-------------------------|
-| `POSTGRES_PASSWORD` / `JWT_SECRET` | **Secrets**, vides dans `.env.example`, générés par `npm run env:init` | — |
-| `DATABASE_URL` | PostgreSQL de dev | `postgresql://miamzy:<POSTGRES_PASSWORD>@localhost:5440/miamzy` |
+| `POSTGRES_PASSWORD` / `APP_DB_PASSWORD` / `JWT_SECRET` | **Secrets**, vides dans `.env.example`, générés par `npm run env:init` | — |
+| `DATABASE_URL` | PostgreSQL de l'API : compte **`miamzy_app`** (lire et écrire des lignes, rien d'autre) | `postgresql://miamzy_app:<APP_DB_PASSWORD>@localhost:5440/miamzy` |
+| `DIRECT_DATABASE_URL` | PostgreSQL des **migrations** : compte propriétaire des tables | `postgresql://miamzy:<POSTGRES_PASSWORD>@localhost:5440/miamzy` |
 | `TEST_DATABASE_URL` | PostgreSQL de test (isolée) | `…/miamzy_test` |
 | `REDIS_URL` / `TEST_REDIS_URL` | Redis de dev / de test | `redis://localhost:6390/0` et `/15` |
 | `PORT` | Port HTTP | `3000` |
@@ -135,7 +136,7 @@ Un nouveau membre du groupe lance simplement `npm run env:init` : ses secrets so
 
 ```bash
 npm run env:init                              # une seule fois : .env avec des secrets aléatoires
-docker compose up -d --build                  # postgres + redis + api (les migrations sont appliquées au démarrage)
+docker compose up -d --build                  # postgres + redis + migrate (migrations, puis s'arrête) + api
 docker compose exec -e NODE_ENV=development api npx prisma db seed   # données + comptes de démo
 ```
 
@@ -145,7 +146,8 @@ docker compose exec -e NODE_ENV=development api npx prisma db seed   # données 
 npm install
 npm run env:init        # une seule fois : .env avec des secrets aléatoires
 docker compose up -d postgres redis
-npm run db:migrate      # prisma migrate deploy
+npm run db:migrate      # prisma migrate deploy (compte propriétaire, via DIRECT_DATABASE_URL)
+npm run db:app-role     # droits du compte de l'API miamzy_app (à relancer après une migration ; sans risque)
 npm run db:seed         # seed reproductible et idempotent
 npm run dev             # API sur http://localhost:3000 (rechargement automatique)
 ```
@@ -367,8 +369,9 @@ Le téléphone du livreur appelle `PUT /api/v1/couriers/{courierId}/position` to
 | 6 | 5 échecs par compte (20 par IP) ⇒ 429 + `Retry-After` pendant 15 min, journaux sans mot de passe | `modules/auth/login-guard.ts` |
 | 7 | Listes blanches de champs, prix / rôle / statut jamais reçus du client, 422 sur valeur interdite | schémas Zod + services |
 | 8 | Requêtes paramétrées, jokers LIKE échappés, aucun `$queryRawUnsafe` | `modules/restaurants` |
-| 9 | Secrets uniquement dans `.env` (généré par `npm run env:init`), clé ≥ 32 caractères aléatoires | `config/env.ts`, `scripts/init-env.sh` |
+| 9 | Secrets uniquement dans `.env` (généré par `npm run env:init`), clé ≥ 32 caractères aléatoires ; gitleaks sur tout l'historique (`npm run secrets:scan`, CI, hook pre-commit) | `config/env.ts`, `scripts/init-env.sh`, `.gitleaks.toml` |
 | 10 | Jeton partenaire `orders:read` limité à un restaurant, révocable | `modules/partners`, `tokens.ts` |
+| cours | L'API se connecte avec un compte PostgreSQL à **droits minimaux** (`miamzy_app`) ; corps invalide ⇒ **422** | `scripts/db/app-role.sql`, `validate.ts` |
 
 ## Tests
 
@@ -376,9 +379,11 @@ Le téléphone du livreur appelle `PUT /api/v1/couriers/{courierId}/position` to
 docker compose up -d postgres redis
 npm test                 # UNE commande : toute la suite (TP 1 + bloc 2)
 npm run test:security    # seulement les attaques du bloc 2 (tests/security/)
+npm run secrets:scan     # recherche de secrets (gitleaks) dans tout l'historique Git
+npm run hooks:install    # (une fois) hook pre-commit qui refuse un commit contenant un secret
 ```
 
-123 tests Vitest sur une base PostgreSQL de test isolée (`miamzy_test`) et une base Redis isolée (n° 15).
+125 tests Vitest sur une base PostgreSQL de test isolée (`miamzy_test`) et une base Redis isolée (n° 15).
 La clé de signature des tests est **générée aléatoirement à chaque lancement** (`vitest.config.ts`).
 
 **Comptes et jetons des tests** : `tests/helpers/db.ts` recrée avant chaque test deux clients, deux livreurs
