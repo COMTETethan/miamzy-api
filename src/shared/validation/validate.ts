@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import type { z } from 'zod';
-import { AppError, badRequest } from '../errors/app-error.js';
+import { AppError, badRequest, unprocessable } from '../errors/app-error.js';
 
 export type InputLocation = 'params' | 'query' | 'body' | 'headers';
 
@@ -10,7 +10,12 @@ export interface ValidationIssue {
   message: string;
 }
 
-/** Valide une entrée avec un schéma Zod ; lève une 400 VALIDATION_ERROR détaillée sinon. */
+/**
+ * Valide une entrée avec un schéma Zod ; lève une erreur VALIDATION_ERROR détaillée sinon.
+ * Statut (cours, chapitre 2) : un CORPS JSON lisible mais invalide (type, format, valeur, champ interdit) ⇒ 422 ;
+ * un paramètre d'URL, de requête ou un en-tête invalide ⇒ 400 (la requête elle-même est mal formée).
+ * Un JSON illisible reste 400 INVALID_JSON (voir readJsonBody).
+ */
 export function validate<S extends z.ZodType>(schema: S, data: unknown, location: InputLocation): z.output<S> {
   const result = schema.safeParse(data);
   if (result.success) return result.data;
@@ -19,6 +24,7 @@ export function validate<S extends z.ZodType>(schema: S, data: unknown, location
     path: issue.path.map(String).join('.'),
     message: issue.message,
   }));
+  if (location === 'body') throw unprocessable('VALIDATION_ERROR', 'La requête contient des données invalides.', details);
   throw badRequest('VALIDATION_ERROR', 'La requête contient des données invalides.', details);
 }
 

@@ -34,9 +34,9 @@ describe('Étape 2 — erreurs au format unique', () => {
     expectError(res, 415, 'UNSUPPORTED_MEDIA_TYPE');
   });
 
-  it('données invalides → 400 VALIDATION_ERROR avec le détail des champs', async () => {
+  it('données invalides dans le corps → 422 VALIDATION_ERROR avec le détail des champs', async () => {
     const res = await call(ordersUrl, { method: 'POST', body: { items: [{ menuItemId: 'pas-un-uuid', quantity: 'deux' }] } });
-    expectError(res, 400, 'VALIDATION_ERROR');
+    expectError(res, 422, 'VALIDATION_ERROR');
     const paths = res.body.error.details.map((d: { path: string }) => d.path);
     expect(paths).toEqual(expect.arrayContaining(['items.0.menuItemId', 'items.0.quantity']));
   });
