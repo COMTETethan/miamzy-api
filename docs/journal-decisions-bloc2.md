@@ -133,3 +133,28 @@ Preuves dans [`preuves/bloc2/`](../preuves/bloc2/).
   - Blocage définitif ou déblocage par un admin : un attaquant pourrait bloquer pour de bon n'importe quel compte dont il connaît l'e-mail (déni de service). Limite connue, même avec 15 minutes : il peut garder un compte bloqué en réessayant toutes les 15 minutes. La parade (CAPTCHA, ou lien de déblocage envoyé par e-mail) dépasse le TP.
   - Délai progressif (1 s, 2 s, 4 s…) : plus doux pour l'utilisateur, mais le sujet demande un 429 explicite après 5 échecs.
   - Compteur dans PostgreSQL (colonne `failed_attempts`) : écriture en base à chaque essai, c'est-à-dire charger la base qu'on veut protéger. Redis a déjà l'expiration automatique.
+
+## Étape 7 — Des champs et des valeurs vérifiés
+
+- **Ce qu'on a décidé :**
+  - Pour chaque route d'écriture, la liste des champs que le client **peut** envoyer (schéma Zod, liste blanche) :
+
+    | Route | Champs acceptés | Valeurs permises | Calculé par le serveur, jamais reçu |
+    |-------|-----------------|------------------|-------------------------------------|
+    | `POST /auth/register` | firstName, lastName, email, phone, password | e-mail valide, mot de passe 12 à 128 caractères | `role` (= CLIENT), `id`, `passwordHash`, dates |
+    | `PATCH /users/me` | firstName, lastName, phone | 1 à 100 caractères, téléphone | `role`, `email`, `passwordHash`, `id` |
+    | `POST /restaurants/{id}/orders` | items[{menuItemId, quantity}], promoCode | quantité entière de 1 à 50 ; article du restaurant et disponible | prix unitaire, totaux, réduction, frais, `status` (= PENDING), `userId` (= jeton) |
+    | `PATCH /orders/{id}/status` | status | PENDING, PAID, DELIVERED, CANCELLED, puis transitions par rôle | qui a le droit (jeton), `paidAt` |
+    | `POST /orders/{id}/payments` | method | CARD, PAYPAL, MEAL_VOUCHER | montant (= total de la commande en base) |
+    | `PUT /couriers/{id}/position` | latitude, longitude, accuracyMeters | bornes géographiques | horodatage (heure du serveur) |
+
+  - Les champs **non prévus** ne sont **jamais écrits**. Sur l'inscription, le profil et la commande, ils sont **ignorés** (le sujet le demande : « le prix envoyé est ignoré », « le rôle ne change pas »). Paiement et position gardent le refus strict du TP 1 (400). Dans les deux cas, le service construit les données à écrire **champ par champ** (`{ firstName: input.firstName, … }`), jamais par `...req.body`.
+  - Codes : un corps illisible ou un type faux (quantité `"deux"`) ⇒ **400** ; une valeur bien typée mais interdite ⇒ **422** : quantité négative, nulle ou supérieure à 50 (`INVALID_QUANTITY`), statut inconnu (`INVALID_ORDER_STATUS`, avec la liste des valeurs permises).
+- **Pourquoi :**
+  - Une liste déroulante dans l'application ne contraint rien : la requête peut être écrite à la main (cas 6 de la partie 1, billet « agent » à 0 €). Un prix, un rôle ou un statut venant du client donne au client le pouvoir de les choisir.
+  - Recopier champ par champ protège même si quelqu'un élargit un jour le schéma : `role` ne passerait pas pour autant.
+  - 422 et non 400 pour une quantité négative : le JSON est valide et le type correct, c'est la valeur qui viole une règle (même logique que `EMPTY_CART` au TP 1).
+- **Ce qu'on a écarté, et pourquoi :**
+  - Refuser (400) tout champ inconnu sur toutes les routes : plus strict, mais contraire au résultat attendu (« ignoré ») et cassant pour les anciennes applications qui envoient encore `userId`.
+  - Laisser `quantity: min(1)` dans le schéma : la quantité négative donnerait 400 au lieu du 422 attendu.
+  - Liste noire (`delete body.role`) : chaque nouveau champ sensible serait accepté par défaut.
