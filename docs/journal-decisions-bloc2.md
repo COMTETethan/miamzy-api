@@ -58,3 +58,18 @@ Preuves dans [`preuves/bloc2/`](../preuves/bloc2/).
   - Sessions côté serveur (cookie + Redis) : révocables immédiatement, mais elles exigent une protection CSRF et ne correspondent pas à une API consommée par des applications mobiles.
   - Messages distincts (« mot de passe incorrect » / « aucun compte ») : ils révèlent quels e-mails ont un compte.
   - Décorer chaque route avec un middleware d'authentification : une route oubliée serait ouverte. Le middleware global ferme tout par défaut.
+
+## Étape 3 — Un jeton qu'on ne peut pas modifier
+
+- **Ce qu'on a décidé :**
+  - Le code **vérifie** le jeton, il ne se contente pas de le lire. La seule ligne qui l'ouvre est `verify(token, env.JWT_SECRET, { alg: 'HS256', iss: 'miamzy-api' })` dans `src/shared/auth/tokens.ts`. Il n'y a aucun `decode()` ni `JSON.parse(atob(...))` dans `src/` (preuve : `grep`).
+  - L'algorithme est **imposé par le serveur** (HS256). L'en-tête `alg` du jeton n'est pas cru : `alg: none`, HS512 ou RS256 sont refusés, même si le reste est correct.
+  - Après la signature, le contenu est contrôlé : `exp` obligatoire (un jeton sans expiration serait valable pour toujours), `typ = access`, `sub` présent, `role` parmi les trois rôles connus.
+  - Toute anomalie donne la même réponse : `401 INVALID_TOKEN`, « Jeton invalide. », sans dire ce qui cloche.
+  - Les attaques sont rejouées automatiquement dans `tests/security/jetons.test.ts` : rôle modifié, `alg: none`, autre clé, autre algorithme, jeton sans `exp`, jeton expiré, absence de jeton sur chaque route.
+- **Pourquoi :**
+  - Le rôle est dans le jeton et l'API s'y fie pour ses autorisations : si une modification n'était pas détectée, n'importe quel client deviendrait admin en éditant son jeton sur jwt.io (cas 3 de la partie 1). Changer un seul caractère du contenu rend la signature HMAC fausse, et seul le détenteur de la clé peut en calculer une nouvelle.
+  - Un message unique n'aide pas l'attaquant à ajuster sa falsification.
+- **Ce qu'on a écarté, et pourquoi :**
+  - Laisser la bibliothèque choisir l'algorithme d'après l'en-tête du jeton : c'est la faille classique `alg: none` / confusion RS256-HS256.
+  - Relire l'utilisateur en base à chaque requête pour revérifier son rôle : plus sûr si un rôle est retiré, mais c'est une requête SQL par appel. On accepte qu'un rôle retiré reste actif au plus 15 minutes (durée du jeton).

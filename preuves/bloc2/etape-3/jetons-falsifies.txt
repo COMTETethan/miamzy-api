@@ -1,0 +1,99 @@
+# Bloc 2, étape 3 — un jeton qu'on ne peut pas modifier
+# Généré le 2026-12-11T09:26:28Z par scripts/preuves/bloc2/etape-3.sh
+
+## 0. Jeton authentique d'un CLIENT : accepté
+en-tête : {"alg":"HS256","typ":"JWT"}
+contenu : {"sub":"b0000000-0000-4000-8000-000000000001","role":"CLIENT","typ":"access","iss":"miamzy-api","iat":1796981188,"exp":1796982088,"jti":"d3b8a7fa-a6be-424a-b221-1954caf711f7"}
+$ curl 'http://localhost:3000/api/v1/orders?limit=1' -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJyb2xlIjoiQ0xJRU5UIiwidHlwIjoiYWNjZXNzIiwiaXNzIjoibWlhbXp5LWFwaSIsImlhdCI6MTc5Njk4MTE4OCwiZXhwIjoxNzk2OTgyMDg4LCJqdGkiOiJkM2I4YTdmYS1hNmJlLTQyNGEtYjIyMS0xOTU0Y2FmNzExZjcifQ.WwWhhPVHrzk1Jer8EqYX_YD_0u1S4qAZB1WuUIWlE_Q'
+HTTP/1.1 200 OK
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 98
+ratelimit-reset: 60
+
+{
+  "pagination": {
+    "page": 1,
+    "limit": 1,
+    "total": 5046,
+    "totalPages": 5046
+  }
+}
+
+
+## 1. Rôle modifié à la main (CLIENT → ADMIN), signature d'origine conservée : 401
+contenu falsifié : {"sub":"b0000000-0000-4000-8000-000000000001","role":"ADMIN","typ":"access","iss":"miamzy-api","iat":1796981188,"exp":1796982088,"jti":"d3b8a7fa-a6be-424a-b221-1954caf711f7"}
+$ curl 'http://localhost:3000/api/v1/orders?limit=1' -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJyb2xlIjoiQURNSU4iLCJ0eXAiOiJhY2Nlc3MiLCJpc3MiOiJtaWFtenktYXBpIiwiaWF0IjoxNzk2OTgxMTg4LCJleHAiOjE3OTY5ODIwODgsImp0aSI6ImQzYjhhN2ZhLWE2YmUtNDI0YS1iMjIxLTE5NTRjYWY3MTFmNyJ9.WwWhhPVHrzk1Jer8EqYX_YD_0u1S4qAZB1WuUIWlE_Q'
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 97
+ratelimit-reset: 60
+www-authenticate: Bearer realm="miamzy", error="invalid_token"
+
+{
+  "code": "INVALID_TOKEN",
+  "message": "Jeton invalide.",
+  "details": null,
+  "timestamp": "2026-12-11T09:26:28.669Z",
+  "path": "/api/v1/orders"
+}
+
+
+## 2. Jeton sans signature ("alg": "none", troisième partie vide) : 401
+en-tête falsifié : {"alg":"none","typ":"JWT"}
+$ curl 'http://localhost:3000/api/v1/orders?limit=1' -H 'Authorization: Bearer eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiJiMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJyb2xlIjoiQURNSU4iLCJ0eXAiOiJhY2Nlc3MiLCJpc3MiOiJtaWFtenktYXBpIiwiaWF0IjoxNzk2OTgxMTg4LCJleHAiOjE3OTY5ODIwODgsImp0aSI6ImQzYjhhN2ZhLWE2YmUtNDI0YS1iMjIxLTE5NTRjYWY3MTFmNyJ9.'
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 96
+ratelimit-reset: 60
+www-authenticate: Bearer realm="miamzy", error="invalid_token"
+
+{
+  "code": "INVALID_TOKEN",
+  "message": "Jeton invalide.",
+  "details": null,
+  "timestamp": "2026-12-11T09:26:28.681Z",
+  "path": "/api/v1/orders"
+}
+
+
+## 3. Jeton signé avec une AUTRE clé (même algorithme HS256, rôle ADMIN) : 401
+clé de l'attaquant : lw72fRVY4MJNw5Db7qIlxhG7TPIdQPwYLDuW/52fAinbOQ8W9MEe/ogfWyYeqLM5
+$ curl 'http://localhost:3000/api/v1/orders?limit=1' -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJyb2xlIjoiQURNSU4iLCJ0eXAiOiJhY2Nlc3MiLCJpc3MiOiJtaWFtenktYXBpIiwiaWF0IjoxNzk2OTgxMTg4LCJleHAiOjE3OTY5ODIwODgsImp0aSI6ImQzYjhhN2ZhLWE2YmUtNDI0YS1iMjIxLTE5NTRjYWY3MTFmNyJ9.Ga0IZYL14ITFoBwCjkd1U7ucz2KFBDCRqUlPNFrduKs'
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 95
+ratelimit-reset: 60
+www-authenticate: Bearer realm="miamzy", error="invalid_token"
+
+{
+  "code": "INVALID_TOKEN",
+  "message": "Jeton invalide.",
+  "details": null,
+  "timestamp": "2026-12-11T09:26:28.695Z",
+  "path": "/api/v1/orders"
+}
+
+
+## 4. Le code VÉRIFIE le jeton (signature + algorithme imposé), il ne se contente pas de le lire
+$ grep -rn "verify(\|decode(" src/
+src/shared/auth/tokens.ts:31:    payload = await verify(token, env.JWT_SECRET, { alg: ALG, iss: ISSUER });
+
+$ sed -n '/export async function verifyAccessToken/,/^}/p' src/shared/auth/tokens.ts
+export async function verifyAccessToken(token: string): Promise<Principal> {
+  let payload: Record<string, unknown>;
+  try {
+    payload = await verify(token, env.JWT_SECRET, { alg: ALG, iss: ISSUER });
+  } catch (error) {
+    if (error instanceof JwtTokenExpired) throw unauthorized('TOKEN_EXPIRED', 'Le jeton a expiré : reconnectez-vous.');
+    throw unauthorized('INVALID_TOKEN', 'Jeton invalide.');
+  }
+  const { sub, role, typ, exp } = payload;
+  if (typeof exp !== 'number' || typ !== 'access' || typeof sub !== 'string' || !ROLES.includes(role as Role)) {
+    throw unauthorized('INVALID_TOKEN', 'Jeton invalide.');
+  }
+  return { kind: 'user', userId: sub, role: role as Role };
+}
