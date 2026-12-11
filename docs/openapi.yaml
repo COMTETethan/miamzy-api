@@ -366,6 +366,35 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
+    patch:
+      tags: [Users]
+      operationId: updateMe
+      summary: Modifier mon profil (prénom, nom, téléphone)
+      description: |
+        Liste blanche : `firstName`, `lastName`, `phone`. Tout autre champ (`role`, `email`,
+        `passwordHash`, `id`…) est **ignoré** : le rôle ne change jamais par cette route.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                firstName: { type: string, maxLength: 100 }
+                lastName: { type: string, maxLength: 100 }
+                phone: { type: string }
+            example: { phone: '+33 6 98 76 54 32' }
+      responses:
+        '200':
+          description: Compte mis à jour.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
 
   /api/v1/users/{userId}/profile:
     get:
@@ -646,10 +675,14 @@ components:
           items:
             type: object
             required: [menuItemId, quantity]
-            additionalProperties: false
+            description: 'Un prix envoyé ici (`unitPriceCents`…) est ignoré, seul le prix de la carte compte.'
             properties:
               menuItemId: { type: string, format: uuid }
-              quantity: { type: integer, minimum: 1, maximum: 50 }
+              quantity:
+                type: integer
+                minimum: 1
+                maximum: 50
+                description: Entier (sinon `400`) compris entre 1 et 50 (sinon `422 INVALID_QUANTITY`).
         promoCode:
           type: [string, 'null']
           description: |
@@ -873,7 +906,7 @@ components:
               path: /api/v1/restaurants/0b6e8f4c-2a39-4d6b-8c47-1a2b3c4d5e6f/orders
     UnprocessableEntity:
       description: |
-        Requête bien formée mais refusée par les règles métier : `EMPTY_CART`, `INVALID_ORDER_STATUS`,
+        Requête bien formée mais refusée par les règles métier : `EMPTY_CART`, `INVALID_QUANTITY`, `INVALID_ORDER_STATUS`,
         `MENU_ITEM_NOT_IN_RESTAURANT`, `MENU_ITEM_UNAVAILABLE`, `ORDER_NOT_PAYABLE`,
         `PROMO_CODE_INVALID` (depuis 1.1.0 ; `details.reason` = `UNKNOWN`, `EXPIRED` ou `INACTIVE`).
       content:
