@@ -73,3 +73,23 @@ Preuves dans [`preuves/bloc2/`](../preuves/bloc2/).
 - **Ce qu'on a écarté, et pourquoi :**
   - Laisser la bibliothèque choisir l'algorithme d'après l'en-tête du jeton : c'est la faille classique `alg: none` / confusion RS256-HS256.
   - Relire l'utilisateur en base à chaque requête pour revérifier son rôle : plus sûr si un rôle est retiré, mais c'est une requête SQL par appel. On accepte qu'un rôle retiré reste actif au plus 15 minutes (durée du jeton).
+
+## Étape 4 — Chacun ses commandes
+
+- **Ce qu'on a décidé :**
+  - L'identité vient **uniquement du jeton vérifié** (`c.get('principal')`), jamais de l'URL ni du corps. `userId` est retiré du corps de création de commande ; s'il est encore envoyé, il est ignoré et la commande est créée pour l'appelant.
+  - Le filtre de propriété est **dans la requête SQL** : `WHERE id = $1 AND user_id = $2` (`findFirst({ where: { id, ...visibleOrders(principal) } })`), et non dans une vérification faite après coup sur un objet déjà chargé.
+  - Visibilité : un **client** voit ses commandes ; un **livreur** celles qu'il livre (nouvelle colonne `orders.courier_id`, attribuée dans le seed aux commandes payées ou livrées) ; un **admin** voit tout.
+  - Commande, profil ou fiche livreur d'un autre : **404**, avec le même code et le même message qu'une ressource inexistante (`ORDER_NOT_FOUND`, `USER_NOT_FOUND`, `COURIER_NOT_FOUND`).
+  - Payer la commande d'un autre : 404, et rien n'est écrit (ni paiement, ni clé d'idempotence).
+  - Nouvelle route `GET /users/me` (« mon compte », avec e-mail) : le client n'a pas d'identifiant à deviner.
+  - Position des livreurs (étape 9 du TP 1, Safia) : la fiche `couriers` est rattachée à un compte (`couriers.user_id`). Seul ce livreur envoie sa position. Elle est lisible par lui, un admin, et le client dont il livre une commande payée. La limite par livreur est maintenant comptée sur l'identité du jeton : la limite connue n° 3 de l'étape 9 (un tiers qui fait bloquer un livreur en appelant son URL) est corrigée.
+- **Pourquoi :**
+  - 404 plutôt que 403 : un 403 confirme que la commande existe. Avec des identifiants qu'on peut énumérer, c'est déjà une fuite (combien de commandes, lesquelles existent). Pour le client honnête, « pas à vous » et « n'existe pas » mènent au même résultat.
+  - Un identifiant dans l'URL n'est qu'une adresse, pas une autorisation (cas 1 de la partie 1, le bulletin de Léa). Les UUID ne sont pas devinables, mais un identifiant fuit (lien partagé, journaux) : ce n'est pas une protection.
+  - Un filtre dans la requête ne peut pas être oublié entre la lecture et la vérification, et la liste paginée compte le bon total.
+  - Suivre la position d'une personne est une donnée sensible (RGPD) : seul celui qui attend sa commande en a besoin.
+- **Ce qu'on a écarté, et pourquoi :**
+  - 403 : il révèle l'existence de la ressource.
+  - Garder `userId` dans le corps et vérifier qu'il est égal à celui du jeton : deux sources pour la même information, c'est une erreur qui attend son heure.
+  - Laisser un admin passer commande ou payer au nom d'un client : non demandé, et cela brouille la traçabilité.

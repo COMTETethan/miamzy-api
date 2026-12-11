@@ -1,0 +1,77 @@
+# Bloc 2, étape 4 — chacun ses commandes (client1 et client2, mêmes requêtes)
+# Généré le 2026-12-11T09:30:28Z par scripts/preuves/bloc2/etape-4.sh
+
+client1 = b0000000-0000-4000-8000-000000000001
+client2 = 3a3f207a-ea87-4489-8737-f40333abd12f
+commande de client2 (PENDING) = 2a406df1-d02c-4c8a-bd8d-f197a5e4ce05
+
+## 1. Lister « mes » commandes : chacun ne reçoit que les siennes
+$ curl 'http://localhost:3000/api/v1/orders?limit=100' -H 'Authorization: Bearer <jeton de client1 | client2>'
+── avec le jeton de client1 ──                                ── avec le jeton de client2 ──
+HTTP 200                                                      HTTP 200
+{                                                             {
+  "total": 147,                                                 "total": 104,
+  "proprietaires": [                                            "proprietaires": [
+    "b0000000-0000-4000-8000-000000000001"                        "3a3f207a-ea87-4489-8737-f40333abd12f"
+  ]                                                             ]
+}                                                             }
+
+
+## 2. Consulter la commande de client2
+$ curl http://localhost:3000/api/v1/orders/2a406df1-d02c-4c8a-bd8d-f197a5e4ce05 -H 'Authorization: Bearer <jeton de client1 | client2>'
+── avec le jeton de client1 ──                                ── avec le jeton de client2 ──
+HTTP 404                                                      HTTP 200
+"ORDER_NOT_FOUND"                                             {
+                                                                "id": "2a406df1-d02c-4c8a-bd8d-f197a5e4ce05",
+                                                                "status": "PENDING",
+                                                                "user": {
+                                                                  "id": "3a3f207a-ea87-4489-8737-f40333abd12f",
+                                                                  "displayName": "Matthieu B."
+                                                                }
+                                                              }
+
+
+## 3. Consulter le profil de client2
+$ curl http://localhost:3000/api/v1/users/3a3f207a-ea87-4489-8737-f40333abd12f/profile -H 'Authorization: Bearer <jeton de client1 | client2>'
+── avec le jeton de client1 ──                                ── avec le jeton de client2 ──
+HTTP 404                                                      HTTP 200
+"USER_NOT_FOUND"                                              {
+                                                                "id": "3a3f207a-ea87-4489-8737-f40333abd12f",
+                                                                "firstName": "Matthieu"
+                                                              }
+
+
+## 4. Payer la commande de client2
+# avec le jeton de client1
+$ curl -X POST http://localhost:3000/api/v1/orders/2a406df1-d02c-4c8a-bd8d-f197a5e4ce05/payments -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJyb2xlIjoiQ0xJRU5UIiwidHlwIjoiYWNjZXNzIiwiaXNzIjoibWlhbXp5LWFwaSIsImlhdCI6MTc5Njk4MTQyOCwiZXhwIjoxNzk2OTgyMzI4LCJqdGkiOiIxNWQ0ZjQ4Ny1iZWZhLTQ1MzYtOGJhZS0zMzZkZTg2NzQ3Y2YifQ.TySYlhRdelIOIPhnlrwOK6MtkUNiYgIAtJPgxvfqXDY' -H 'Content-Type: application/json' -H 'Idempotency-Key: 5afaa9ee-e17a-4840-8244-abe2157aff45' -d '{"method":"CARD"}'
+HTTP/1.1 404 Not Found
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 88
+ratelimit-reset: 60
+
+"ORDER_NOT_FOUND"
+
+
+# avec le jeton de client2
+$ curl -X POST http://localhost:3000/api/v1/orders/2a406df1-d02c-4c8a-bd8d-f197a5e4ce05/payments -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzYTNmMjA3YS1lYTg3LTQ0ODktODczNy1mNDAzMzNhYmQxMmYiLCJyb2xlIjoiQ0xJRU5UIiwidHlwIjoiYWNjZXNzIiwiaXNzIjoibWlhbXp5LWFwaSIsImlhdCI6MTc5Njk4MTQyOCwiZXhwIjoxNzk2OTgyMzI4LCJqdGkiOiI0ODViMDk0Ny03OTc0LTRkNTUtOWJlZi0yNmJkZWM1N2FlMmUifQ.DtY-FH2vSWTtWv8LnYGnDoUWzcKn0YbVlEk_OKfqv6M' -H 'Content-Type: application/json' -H 'Idempotency-Key: f753ef38-ebe2-48f7-8d36-80025641ed39' -d '{"method":"CARD"}'
+HTTP/1.1 201 Created
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 87
+ratelimit-reset: 60
+
+{
+  "orderId": "2a406df1-d02c-4c8a-bd8d-f197a5e4ce05",
+  "amountCents": 1209,
+  "status": "SUCCEEDED"
+}
+
+
+$ psql -c "SELECT o.id, u.email AS proprietaire, o.status, p.amount_cents AS paye FROM orders o JOIN users u ON u.id = o.user_id LEFT JOIN payments p ON p.order_id = o.id WHERE o.id = '2a406df1-d02c-4c8a-bd8d-f197a5e4ce05'"
+                  id                  |   proprietaire    | status | paye 
+--------------------------------------+-------------------+--------+------
+ 2a406df1-d02c-4c8a-bd8d-f197a5e4ce05 | client2@miamzy.fr | PAID   | 1209
+(1 row)
+
+
