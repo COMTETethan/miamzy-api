@@ -20,6 +20,7 @@ export const accountSelect = {
   phone: true,
   role: true,
   createdAt: true,
+  courierProfile: { select: { id: true } },
 } satisfies Prisma.UserSelect;
 
 export const usersRepository = {

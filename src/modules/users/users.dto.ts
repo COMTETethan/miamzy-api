@@ -42,6 +42,8 @@ export interface AccountDto {
   phone: string;
   role: 'CLIENT' | 'COURIER' | 'ADMIN';
   createdAt: string;
+  /** Fiche livreur rattachée (rôle COURIER) : l'identifiant à utiliser pour envoyer sa position. */
+  courierId: string | null;
 }
 
 export interface AccountRow {
@@ -52,6 +54,7 @@ export interface AccountRow {
   phone: string;
   role: 'CLIENT' | 'COURIER' | 'ADMIN';
   createdAt: Date;
+  courierProfile: { id: string } | null;
 }
 
 export function toAccountDto(row: AccountRow): AccountDto {
@@ -63,5 +66,6 @@ export function toAccountDto(row: AccountRow): AccountDto {
     phone: row.phone,
     role: row.role,
     createdAt: row.createdAt.toISOString(),
+    courierId: row.courierProfile?.id ?? null,
   };
 }

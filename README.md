@@ -25,6 +25,15 @@ et les [preuves](preuves/bloc2/).
 | [`preuves/`](preuves/README.md) | Preuves réelles de chaque étape du TP 1 (sorties de commandes) |
 | [`preuves/bloc2/`](preuves/bloc2/README.md) | Preuves réelles de chaque étape du bloc 2 |
 
+## Frontend de test
+
+Une interface web pour tout tester avec les trois rôles (commande, paiement, livraison, jetons partenaires, et un
+« Labo sécurité » qui rejoue les attaques) est dans [`frontend/`](frontend/README.md) :
+
+```bash
+cd frontend && npm install && npm run dev   # http://localhost:5173 (l'API doit tourner sur :3000)
+```
+
 ## Technologies
 
 | Rôle | Choix |
@@ -212,7 +221,8 @@ Règles d'accès lues dans l'application : `npx tsx scripts/print-policies.ts`.
 | `GET` | `/api/v1/restaurants/{restaurantId}/orders` | admin, jeton partenaire de ce restaurant | 200 — commandes du restaurant, sans données client |
 | `POST` | `/api/v1/orders/{orderId}/payments` (en-tête `Idempotency-Key`) | client propriétaire | 201 — paiement |
 | `GET` | `/api/v1/restaurants?q=piz` | tous | 200 — recherche par nom |
-| `GET` / `PATCH` | `/api/v1/users/me` | tous | 200 — mon compte / modifier prénom, nom, téléphone |
+| `GET` | `/api/v1/restaurants/{restaurantId}/menu` | tous | 200 — carte du restaurant (articles, prix) |
+| `GET` / `PATCH` | `/api/v1/users/me` | tous | 200 — mon compte (avec `courierId` pour un livreur) / modifier prénom, nom, téléphone |
 | `GET` | `/api/v1/users/{userId}/profile` | soi-même, admin | 200 — profil ; un autre : 404 |
 | `PUT` | `/api/v1/couriers/{courierId}/position` | le livreur lui-même | 200 — position enregistrée |
 | `GET` | `/api/v1/couriers/{courierId}/position` | le livreur, admin, le client qu'il livre | 200 — dernière position |
@@ -368,7 +378,7 @@ npm test                 # UNE commande : toute la suite (TP 1 + bloc 2)
 npm run test:security    # seulement les attaques du bloc 2 (tests/security/)
 ```
 
-122 tests Vitest sur une base PostgreSQL de test isolée (`miamzy_test`) et une base Redis isolée (n° 15).
+123 tests Vitest sur une base PostgreSQL de test isolée (`miamzy_test`) et une base Redis isolée (n° 15).
 La clé de signature des tests est **générée aléatoirement à chaque lancement** (`vitest.config.ts`).
 
 **Comptes et jetons des tests** : `tests/helpers/db.ts` recrée avant chaque test deux clients, deux livreurs

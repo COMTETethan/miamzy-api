@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { secureHeaders } from 'hono/secure-headers';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { courierReadRoutes, courierWriteRoutes } from './modules/couriers/couriers.routes.js';
 import { docsRoutes } from './modules/docs/docs.routes.js';
@@ -34,6 +35,8 @@ const bodyLimit100k = () =>
 
 export function createApp(options: AppOptions = {}) {
   const app = new Hono();
+  // En-têtes de sécurité sur toutes les réponses (nosniff, X-Frame-Options, Referrer-Policy…).
+  app.use(secureHeaders());
 
   app.get('/health', (c) => c.json({ status: 'ok' }));
   app.route('/', docsRoutes);
