@@ -14,8 +14,14 @@ const positionSelect = {
 export type PositionRow = Prisma.CourierPositionGetPayload<{ select: typeof positionSelect }>;
 
 export const couriersRepository = {
-  async exists(courierId: string): Promise<boolean> {
-    return (await prisma.courier.count({ where: { id: courierId } })) > 0;
+  /** Compte (rôle COURIER) rattaché à la fiche livreur ; null si la fiche n'existe pas. */
+  findOwner(courierId: string): Promise<{ userId: string | null } | null> {
+    return prisma.courier.findUnique({ where: { id: courierId }, select: { userId: true } });
+  },
+
+  /** Le client a-t-il une commande payée (donc en cours de livraison) confiée à ce livreur ? */
+  async isDeliveringTo(courierUserId: string, clientId: string): Promise<boolean> {
+    return (await prisma.order.count({ where: { courierId: courierUserId, userId: clientId, status: 'PAID' } })) > 0;
   },
 
   findPosition(courierId: string): Promise<PositionRow | null> {

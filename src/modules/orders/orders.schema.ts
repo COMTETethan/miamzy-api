@@ -23,8 +23,11 @@ const cartLineSchema = z.strictObject({
   quantity: z.int().min(1).max(50),
 });
 
-export const createOrderBodySchema = z.strictObject({
-  userId: z.uuid({ message: 'userId doit être un UUID.' }),
+/**
+ * Corps de création de commande. Bloc 2 : `userId` n'en fait plus partie (le client est celui du jeton) ;
+ * `z.object` IGNORE les champs non prévus (ex. un `userId` envoyé par une ancienne application).
+ */
+export const createOrderBodySchema = z.object({
   // Le panier vide est volontairement accepté ici : c'est une règle MÉTIER (422 EMPTY_CART), vérifiée dans le service.
   items: z
     .array(cartLineSchema)

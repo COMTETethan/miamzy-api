@@ -28,6 +28,10 @@ export const usersRepository = {
     return prisma.user.findUnique({ where: { email }, select: { id: true, role: true, passwordHash: true } });
   },
 
+  findAccount(id: string): Promise<AccountRow | null> {
+    return prisma.user.findUnique({ where: { id }, select: accountSelect });
+  },
+
   async emailExists(email: string): Promise<boolean> {
     return (await prisma.user.count({ where: { email } })) > 0;
   },

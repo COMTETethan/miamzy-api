@@ -10,7 +10,7 @@ export async function createPayment(c: Context) {
   const { orderId } = validate(orderIdParamSchema, c.req.param(), 'params');
   const body = validate(createPaymentBodySchema, await readJsonBody(c), 'body');
 
-  const result = await payOrderIdempotently(orderId, body, idempotencyKey);
+  const result = await payOrderIdempotently(c.get('principal'), orderId, body, idempotencyKey);
   if (result.replayed) c.header('Idempotent-Replayed', 'true');
   // Corps renvoyé tel qu'il a été mémorisé : un rejeu est identique à l'octet près.
   return c.body(result.body, result.status as 201, { 'Content-Type': 'application/json' });

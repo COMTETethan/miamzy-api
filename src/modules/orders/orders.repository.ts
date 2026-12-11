@@ -53,8 +53,9 @@ export interface NewOrderData {
 
 export const ordersRepository = {
   /** Pagination en base : LIMIT/OFFSET + ORDER BY déterministe (created_at DESC, id DESC). */
-  async findPage(skip: number, take: number): Promise<OrderSummaryRow[]> {
+  async findPage(where: Prisma.OrderWhereInput, skip: number, take: number): Promise<OrderSummaryRow[]> {
     const orders = await prisma.order.findMany({
+      where,
       skip,
       take,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -71,12 +72,17 @@ export const ordersRepository = {
     return orders.map((o) => ({ ...o, itemsCount: countByOrder.get(o.id) ?? 0 }));
   },
 
-  count(): Promise<number> {
-    return prisma.order.count();
+  count(where: Prisma.OrderWhereInput): Promise<number> {
+    return prisma.order.count({ where });
   },
 
-  findById(id: string, db: Tx = prisma): Promise<OrderDetailRow | null> {
-    return db.order.findUnique({ where: { id }, select: orderDetailSelect });
+  /**
+   * Lit une commande SI elle est visible par l'appelant : le filtre de propriété fait partie de la requête SQL
+   * (WHERE id = $1 AND user_id = $2). Une commande d'un autre est donc « introuvable », exactement comme une
+   * commande qui n'existe pas.
+   */
+  findVisible(id: string, visibility: Prisma.OrderWhereInput, db: Tx = prisma): Promise<OrderDetailRow | null> {
+    return db.order.findFirst({ where: { id, ...visibility }, select: orderDetailSelect });
   },
 
   /** Création imbriquée commande + lignes : Prisma l'exécute dans UNE transaction (tout ou rien). */

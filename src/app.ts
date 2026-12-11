@@ -9,7 +9,7 @@ import { usersRoutes } from './modules/users/users.routes.js';
 import { requireAuth } from './shared/auth/require-auth.js';
 import { AppError } from './shared/errors/app-error.js';
 import { handleError, handleNotFound } from './shared/errors/error-handler.js';
-import { clientIp, rateLimit, type RateLimitOptions } from './shared/middleware/rate-limit.js';
+import { rateLimit, type RateLimitOptions } from './shared/middleware/rate-limit.js';
 import { redis } from './shared/redis.js';
 import { env } from './config/env.js';
 
@@ -20,8 +20,6 @@ export interface AppOptions {
   /** Filet par IP, très large, de l'envoi de position (étape 9). */
   courierIpRateLimit?: Partial<RateLimitOptions>;
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const bodyLimit100k = () =>
   bodyLimit({
@@ -45,19 +43,18 @@ export function createApp(options: AppOptions = {}) {
   v1.route(
     '/',
     courierWriteRoutes(
-      // 1) Limite PAR LIVREUR. Un identifiant qui n'est pas un UUID retombe sur l'IP (la validation renverra 400) :
-      //    aucune chaîne arbitraire ne devient une clé Redis. Un UUID bien formé mais inexistant crée bien une clé
-      //    (TTL 60 s) ; le nombre de clés est borné par le filet par IP ci-dessous.
+      // 0) Bloc 2 : authentification D'ABORD (vérification HMAC, aucune requête SQL). La limite par livreur peut
+      //    alors compter sur l'identité VÉRIFIÉE du jeton et non sur l'URL : un tiers ne peut plus épuiser le
+      //    quota d'un autre livreur en appelant son URL.
+      requireAuth,
+      // 1) Limite PAR LIVREUR (compte du jeton).
       rateLimit({
         redis,
         max: env.COURIER_RATE_LIMIT_MAX,
         windowSeconds: env.COURIER_RATE_LIMIT_WINDOW_SECONDS,
         trustProxy: env.TRUST_PROXY,
         keyPrefix: 'ratelimit:courier',
-        identify: (c) => {
-          const id = c.req.param('courierId') ?? '';
-          return UUID.test(id) ? id.toLowerCase() : `ip:${clientIp(c, env.TRUST_PROXY)}`;
-        },
+        identify: (c) => `user:${c.get('principal').userId}`,
         ...options.courierRateLimit,
       }),
       // 2) Filet par IP, très large : empêche de balayer des milliers d'identifiants depuis une seule machine.
@@ -71,7 +68,6 @@ export function createApp(options: AppOptions = {}) {
         exposeHeaders: false, // les en-têtes RateLimit-* décrivent la limite PAR LIVREUR, la seule qui compte pour lui
         ...options.courierIpRateLimit,
       }),
-      requireAuth,
       bodyLimit100k(),
     ),
   );

@@ -7,5 +7,9 @@ const userIdParamSchema = z.object({ userId: z.uuid({ message: 'userId doit êtr
 
 export async function getProfile(c: Context) {
   const { userId } = validate(userIdParamSchema, c.req.param(), 'params');
-  return c.json(await usersService.getPublicProfile(userId), 200);
+  return c.json(await usersService.getPublicProfile(c.get('principal'), userId), 200);
+}
+
+export async function getMe(c: Context) {
+  return c.json(await usersService.getMyAccount(c.get('principal')), 200);
 }
