@@ -158,3 +158,19 @@ Preuves dans [`preuves/bloc2/`](../preuves/bloc2/).
   - Refuser (400) tout champ inconnu sur toutes les routes : plus strict, mais contraire au résultat attendu (« ignoré ») et cassant pour les anciennes applications qui envoient encore `userId`.
   - Laisser `quantity: min(1)` dans le schéma : la quantité négative donnerait 400 au lieu du 422 attendu.
   - Liste noire (`delete body.role`) : chaque nouveau champ sensible serait accepté par défaut.
+
+## Étape 8 — Une recherche sans injection
+
+- **Ce qu'on a décidé :**
+  - `GET /api/v1/restaurants?q=piz` cherche dans le nom, sans tenir compte de la casse (les restaurants italiens du seed s'appellent « Pizzeria … »). La réponse est paginée comme les commandes. Route ouverte aux trois rôles.
+  - La requête est construite par **Prisma, avec des paramètres** : `WHERE name ILIKE $1 … LIMIT $2 OFFSET $3`. Le texte reçu est envoyé à PostgreSQL **à côté** de la requête, jamais **dedans** (preuve : requête réellement envoyée, lue dans le journal Prisma).
+  - Les jokers de `LIKE` (`%`, `_`, `\`) sont **échappés** avant la recherche (`escapeLike`). Vérification faite : Prisma ne les échappe pas lui-même (`contains: '%'` renvoyait les 20 restaurants). Ce n'est pas une injection SQL, mais `?q=%` aurait renvoyé toute la table.
+  - `q` : 1 à 50 caractères, obligatoire (400 sinon).
+  - **Audit du SQL brut** du projet : 4 requêtes, toutes en *tagged template* Prisma (`` $queryRaw`… ${orderId}` ``, où chaque `${}` devient un paramètre `$1`) dans le paiement et l'idempotence. Aucun `$queryRawUnsafe` / `$executeRawUnsafe` dans `src/`, et un test automatique le vérifie. Les seuls `Unsafe` sont dans les tests (noms de tables lus dans `pg_tables`, pas d'entrée utilisateur).
+- **Pourquoi :**
+  - Si le texte de l'utilisateur est collé dans le SQL, il devient du code : `' OR '1'='1` transforme la condition en « toujours vrai » et renvoie toute la table ; `' UNION SELECT email FROM users --` lirait une autre table (cas 7 de la partie 1). Avec une requête paramétrée, ce texte reste une chaîne qu'on cherche dans les noms : 0 résultat.
+  - Un ORM ne protège pas d'office : il protège tant qu'on utilise son API et ses requêtes paramétrées. `$queryRawUnsafe` avec une concaténation serait aussi vulnérable qu'un `db.query("..." + q)`. D'où l'audit et le test.
+- **Ce qu'on a écarté, et pourquoi :**
+  - Échapper les apostrophes à la main (`q.replace("'", "''")`) : fragile (encodages, autres caractères spéciaux). Le paramètre règle le problème à la source.
+  - Recherche plein texte PostgreSQL (`tsvector`) : plus puissante, mais inutile pour 20 restaurants et hors sujet.
+  - Refuser les apostrophes dans `q` : « L'Atelier » est un vrai nom de restaurant. La sécurité ne doit pas dépendre du filtrage des caractères.

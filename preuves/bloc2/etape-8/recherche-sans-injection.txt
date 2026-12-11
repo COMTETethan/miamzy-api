@@ -1,0 +1,76 @@
+# Bloc 2, étape 8 — une recherche sans injection
+# Généré le 2026-12-11T09:39:12Z par scripts/preuves/bloc2/etape-8.sh
+
+## 1. ?q=piz renvoie les pizzerias
+$ curl -G http://localhost:3000/api/v1/restaurants --data-urlencode q=piz -H 'Authorization: Bearer eyJhbGciOiJIU…'
+HTTP/1.1 200 OK
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 93
+ratelimit-reset: 33
+
+{
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 3,
+    "totalPages": 1
+  },
+  "noms": [
+    "Pizzeria Laurent SCOP",
+    "Pizzeria Le roux EI",
+    "Pizzeria Marchal EI"
+  ]
+}
+
+
+## 2. ?q=' OR '1'='1 renvoie 0 résultat (et pas les 20 restaurants de la table)
+$ curl -G http://localhost:3000/api/v1/restaurants --data-urlencode 'q='\'' OR '\''1'\''='\''1' -H 'Authorization: Bearer eyJhbGciOiJIU…'
+HTTP/1.1 200 OK
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 92
+ratelimit-reset: 33
+
+{
+  "data": [],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 0,
+    "totalPages": 0
+  }
+}
+
+
+$ psql -c "SELECT count(*) AS restaurants_en_base FROM restaurants"
+ restaurants_en_base 
+---------------------
+                  20
+(1 row)
+
+
+## 3. La ligne de code qui construit la requête : le texte reçu est un PARAMÈTRE, jamais collé dans le SQL
+$ sed -n '/search(q: string/,/^  },/p' src/modules/restaurants/restaurants.repository.ts
+  search(q: string, skip: number, take: number) {
+    const where = { name: { contains: escapeLike(q), mode: 'insensitive' } } satisfies Prisma.RestaurantWhereInput;
+    return prisma.$transaction([
+      prisma.restaurant.findMany({ where, select: restaurantSelect, orderBy: [{ name: 'asc' }, { id: 'asc' }], skip, take }),
+      prisma.restaurant.count({ where }),
+    ]);
+  },
+
+## 4. La requête réellement envoyée à PostgreSQL (journal Prisma, API relancée en LOG_LEVEL=debug)
+SELECT "public"."restaurants"."id", "public"."restaurants"."name", "public"."restaurants"."city", "public"."restaurants"."delivery_fee_cents" FROM "public"."restaurants" WHERE "public"."restaurants"."name" ILIKE $1 ORDER BY "public"."restaurants"."name" ASC, "public"."restaurants"."id" ASC LIMIT $2 OFFSET $3
+SELECT COUNT(*) AS "_count$_all" FROM (SELECT "public"."restaurants"."id" FROM "public"."restaurants" WHERE "public"."restaurants"."name" ILIKE $1 OFFSET $2) AS "sub"
+($1 reçoit la valeur « %' OR '1'='1% » SÉPARÉMENT de la requête : PostgreSQL la traite comme du texte à chercher)
+
+## 5. Aucune requête du projet n'est construite en collant du texte reçu
+$ grep -rnE '\$(queryRaw|executeRaw)' src/
+src/modules/payments/payments.repository.ts:7:    const rows = await tx.$queryRaw<{ id: string; status: string; total_cents: number }[]>`
+src/modules/payments/idempotency.ts:58:      await tx.$executeRaw`DELETE FROM idempotency_keys
+src/modules/payments/idempotency.ts:61:      const reserved = await tx.$queryRaw<{ id: string }[]>`
+src/modules/payments/idempotency.ts:98:  return prisma.$executeRaw`DELETE FROM idempotency_keys WHERE expires_at <= now()`;
+# → uniquement des « tagged templates » Prisma (`…${x}…` après $queryRaw) : chaque ${x} devient un paramètre $1, $2…
+$ grep -rnE '(queryRaw|executeRaw)Unsafe|\+ *req\.|query\("' src/ | wc -l
+0
