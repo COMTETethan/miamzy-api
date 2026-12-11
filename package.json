@@ -18,7 +18,8 @@
     "db:reset": "prisma migrate reset --force",
     "test": "vitest run",
     "test:watch": "vitest",
-    "admin:create": "tsx scripts/create-admin.ts"
+    "admin:create": "tsx scripts/create-admin.ts",
+    "env:init": "bash scripts/init-env.sh"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
