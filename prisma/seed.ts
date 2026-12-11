@@ -3,8 +3,14 @@
  * Idempotent : `createMany({ skipDuplicates: true })` ⇒ relancer le seed ne crée aucun doublon.
  */
 import { fakerFR as faker } from '@faker-js/faker';
-import { PrismaClient, type OrderStatus, type PaymentMethod, type Prisma } from '@prisma/client';
-import argon2 from 'argon2';
+import { PrismaClient, type OrderStatus, type PaymentMethod, type Prisma, type UserRole } from '@prisma/client';
+import { hashPassword } from '../src/modules/auth/password.js';
+
+// Les comptes de démo ont un mot de passe CONNU : ce seed ne doit jamais tourner en production.
+if (process.env.NODE_ENV === 'production') {
+  console.error('Seed refusé : NODE_ENV=production (les comptes de démo ont un mot de passe public).');
+  process.exit(1);
+}
 
 const prisma = new PrismaClient();
 
@@ -12,7 +18,8 @@ export const SEED = {
   restaurants: 20,
   users: 50,
   orders: 5000,
-  password: 'Miamzy2026!',
+  // Mot de passe des comptes de DÉMO (données locales, jamais en production). Surchargeable : SEED_PASSWORD.
+  password: process.env.SEED_PASSWORD || 'Miamzy-Demo-2026',
   // Identifiants fixes et lisibles pour la démo et le README.
   demoRestaurantId: 'a0000000-0000-4000-8000-000000000001',
   demoUserId: 'b0000000-0000-4000-8000-000000000001',
@@ -44,6 +51,25 @@ const COURIERS: Prisma.CourierCreateManyInput[] = [
   { id: 'd0000000-0000-4000-8000-000000000002', firstName: 'Karim', createdAt: new Date('2026-01-05T09:00:00.000Z') },
 ];
 
+/**
+ * Comptes de démo (bloc 2, étape 1) : e-mails fixes et lisibles pour le README.
+ * Les deux clients sont les utilisateurs n° 1 et 2 du jeu Faker (ils ont donc déjà des commandes).
+ * Les livreurs et l'admin sont ajoutés à part, sans consommer d'aléa (le reste du jeu ne bouge pas).
+ */
+export const DEMO_ACCOUNTS = {
+  client1: { id: SEED.demoUserId, email: 'client1@miamzy.fr' },
+  client2: { email: 'client2@miamzy.fr' }, // utilisateur n° 2 du jeu Faker (identifiant aléatoire mais stable)
+  courier1: { id: 'e0000000-0000-4000-8000-000000000001', email: 'livreur1@miamzy.fr', firstName: 'Léa', lastName: 'Moreau' },
+  courier2: { id: 'e0000000-0000-4000-8000-000000000002', email: 'livreur2@miamzy.fr', firstName: 'Karim', lastName: 'Benali' },
+  admin: { id: 'e0000000-0000-4000-8000-0000000000a1', email: 'admin@miamzy.fr', firstName: 'Alex', lastName: 'Admin' },
+};
+
+const STAFF: { id: string; email: string; firstName: string; lastName: string; role: UserRole }[] = [
+  { ...DEMO_ACCOUNTS.courier1, role: 'COURIER' },
+  { ...DEMO_ACCOUNTS.courier2, role: 'COURIER' },
+  { ...DEMO_ACCOUNTS.admin, role: 'ADMIN' },
+];
+
 const CITIES =['Paris', 'Lyon', 'Bordeaux', 'Lille', 'Nantes', 'Toulouse', 'Marseille', 'Rennes'];
 const METHODS: PaymentMethod[] = ['CARD', 'CARD', 'CARD', 'PAYPAL', 'MEAL_VOUCHER'];
 
@@ -71,6 +97,12 @@ async function buildUsers(): Promise<Prisma.UserCreateManyInput[]> {
       passwordHash: '', // rempli plus bas (Argon2id)
       createdAt: faker.date.past({ years: 2, refDate: SEED.referenceDate }),
     });
+  }
+  // Comptes de démo : l'e-mail est écrasé APRÈS génération (aucun appel Faker en plus).
+  users[0]!.email = DEMO_ACCOUNTS.client1.email;
+  users[1]!.email = DEMO_ACCOUNTS.client2.email;
+  for (const staff of STAFF) {
+    users.push({ ...staff, phone: '+33 6 00 00 00 00', passwordHash: '', createdAt: new Date('2025-01-02T09:00:00.000Z') });
   }
   return users;
 }
@@ -140,16 +172,31 @@ async function insertInChunks<T>(label: string, rows: T[], insert: (chunk: T[]) 
   console.log(`  ${label.padEnd(12)} ${String(rows.length).padStart(6)} générés, ${String(inserted).padStart(6)} insérés (les autres existaient déjà)`);
 }
 
+/**
+ * Comptes de démo : mis à jour même dans une base déjà remplie (createMany + skipDuplicates ne touche pas
+ * aux lignes existantes). E-mail, rôle et mot de passe sont réimposés à chaque seed. Rien n'est supprimé.
+ */
+async function upsertDemoAccounts(users: Prisma.UserCreateManyInput[]) {
+  const demoEmails = new Set(Object.values(DEMO_ACCOUNTS).map((a) => a.email));
+  for (const user of users.filter((u) => demoEmails.has(u.email))) {
+    const data = { email: user.email, role: user.role ?? 'CLIENT', passwordHash: await hashPassword(SEED.password) };
+    await prisma.user.upsert({ where: { id: user.id! }, update: data, create: { ...user, ...data } });
+  }
+  console.log(`  ${'demo'.padEnd(12)} ${String(demoEmails.size).padStart(6)} comptes de démo à jour`);
+}
+
 async function main() {
   faker.seed(2026);
   const users = await buildUsers();
   const { restaurants, menuItems } = buildCatalog();
-  const { orders, items, payments } = buildOrders(users, restaurants, menuItems);
+  // Seuls les CLIENTS passent des commandes.
+  const { orders, items, payments } = buildOrders(users.filter((u) => !u.role || u.role === 'CLIENT'), restaurants, menuItems);
 
   // Hachage après génération (ne perturbe pas la séquence aléatoire) ; inutile pour les utilisateurs déjà en base,
   // qui seront ignorés par skipDuplicates.
   const existing = new Set((await prisma.user.findMany({ select: { id: true } })).map((u) => u.id));
-  for (const user of users) if (!existing.has(user.id!)) user.passwordHash = await argon2.hash(SEED.password, { type: argon2.argon2id });
+  // Un hash PAR compte : chaque hash a son propre sel, deux mots de passe identiques ne se voient pas en base.
+  for (const user of users) if (!existing.has(user.id!)) user.passwordHash = await hashPassword(SEED.password);
 
   console.log('Seed Miamzy :');
   await insertInChunks('users', users, (c) => prisma.user.createMany({ data: c, skipDuplicates: true }));
@@ -159,8 +206,11 @@ async function main() {
   await insertInChunks('order_items', items, (c) => prisma.orderItem.createMany({ data: c, skipDuplicates: true }));
   await insertInChunks('payments', payments, (c) => prisma.payment.createMany({ data: c, skipDuplicates: true }));
   await insertInChunks('promo_codes', PROMO_CODES, (c) => prisma.promoCode.createMany({ data: c, skipDuplicates: true }));
+  await upsertDemoAccounts(users);
   await insertInChunks('couriers', COURIERS, (c) => prisma.courier.createMany({ data: c, skipDuplicates: true }));
   console.log(`Démo : restaurant ${SEED.demoRestaurantId}, utilisateur ${SEED.demoUserId}`);
+  console.log(`Comptes de démo (mot de passe : ${process.env.SEED_PASSWORD ? 'SEED_PASSWORD' : SEED.password}) :`);
+  for (const [name, account] of Object.entries(DEMO_ACCOUNTS)) console.log(`  ${name.padEnd(9)} ${account.email}`);
 }
 
 main()
