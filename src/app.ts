@@ -5,6 +5,7 @@ import { courierReadRoutes, courierWriteRoutes } from './modules/couriers/courie
 import { docsRoutes } from './modules/docs/docs.routes.js';
 import { adminOrdersRoutes, ordersRoutes } from './modules/orders/orders.routes.js';
 import { paymentsRoutes } from './modules/payments/payments.routes.js';
+import { restaurantsRoutes } from './modules/restaurants/restaurants.routes.js';
 import { usersRoutes } from './modules/users/users.routes.js';
 import { assertEveryRouteHasPolicy } from './shared/auth/policy.js';
 import { requireAuth } from './shared/auth/require-auth.js';
@@ -93,6 +94,7 @@ export function createApp(options: AppOptions = {}) {
   v1.route('/', ordersRoutes);
   v1.route('/', paymentsRoutes);
   v1.route('/', usersRoutes);
+  v1.route('/', restaurantsRoutes);
   v1.route('/', adminOrdersRoutes);
   app.route('/api/v1', v1);
   // Refus par défaut : l'API ne démarre pas si une route n'a pas de règle d'accès.

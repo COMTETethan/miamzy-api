@@ -117,7 +117,8 @@ function buildCatalog() {
     const id = i === 0 ? SEED.demoRestaurantId : faker.string.uuid();
     restaurants.push({
       id,
-      name: `${faker.company.name()} — ${cuisine}`,
+      // Bloc 2, étape 8 : les restaurants italiens sont des pizzerias (recherche « piz »). Même nombre d'appels Faker.
+      name: cuisine === 'Italien' ? `Pizzeria ${faker.company.name()}` : `${faker.company.name()} — ${cuisine}`,
       city: faker.helpers.arrayElement(CITIES),
       deliveryFeeCents: faker.helpers.arrayElement([0, 199, 249, 299, 349]),
       createdAt: faker.date.past({ years: 3, refDate: SEED.referenceDate }),
@@ -220,6 +221,8 @@ async function main() {
   console.log('Seed Miamzy :');
   await insertInChunks('users', users, (c) => prisma.user.createMany({ data: c, skipDuplicates: true }));
   await insertInChunks('restaurants', restaurants, (c) => prisma.restaurant.createMany({ data: c, skipDuplicates: true }));
+  // Base déjà remplie : les noms sont réalignés sur ceux du seed (renommage des pizzerias, étape 8).
+  for (const r of restaurants) await prisma.restaurant.updateMany({ where: { id: r.id!, NOT: { name: r.name } }, data: { name: r.name } });
   await insertInChunks('menu_items', menuItems, (c) => prisma.menuItem.createMany({ data: c, skipDuplicates: true }));
   await insertInChunks('orders', orders, (c) => prisma.order.createMany({ data: c, skipDuplicates: true }));
   await insertInChunks('order_items', items, (c) => prisma.orderItem.createMany({ data: c, skipDuplicates: true }));
