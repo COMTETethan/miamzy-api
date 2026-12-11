@@ -18,5 +18,8 @@ Chaque fichier est la **sortie réelle** d'un script de `scripts/preuves/bloc2/`
 | 10 — Jeton partenaire | lecture 200, création / paiement 403, autre restaurant 403 ; révocation | [`etape-10/jeton-partenaire.txt`](etape-10/jeton-partenaire.txt) |
 | 11 — Tests de sécurité | sortie de `npm test` (122 tests, dont 57 attaques) | [`etape-11/tests-securite.txt`](etape-11/tests-securite.txt) |
 | 12 — Bonus | non réalisé | — |
+| Cours ch. 2 — moindre privilège | l'API se connecte avec `miamzy_app` (lire et écrire des lignes uniquement) | [`cours-chap2/compte-moindre-privilege.txt`](cours-chap2/compte-moindre-privilege.txt) |
+| Cours ch. 2 — validation | corps lisible mais invalide ⇒ 422, requête mal formée ⇒ 400 | [`cours-chap2/validation-422.txt`](cours-chap2/validation-422.txt) |
+| Cours ch. 2 — secrets | gitleaks : historique propre, `.env` détecté, hook pre-commit qui refuse un secret, CI | [`cours-chap2/recherche-de-secrets.txt`](cours-chap2/recherche-de-secrets.txt) |
 
 Régénérer : voir la section « Régénérer les preuves » du [README](../../README.md).
