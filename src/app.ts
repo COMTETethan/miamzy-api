@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { authRoutes } from './modules/auth/auth.routes.js';
 import { courierReadRoutes, courierWriteRoutes } from './modules/couriers/couriers.routes.js';
 import { docsRoutes } from './modules/docs/docs.routes.js';
 import { ordersRoutes } from './modules/orders/orders.routes.js';
@@ -85,6 +86,7 @@ export function createApp(options: AppOptions = {}) {
   );
   // Corps limités à 100 Ko : un JSON géant est refusé (413) avant même d'être lu.
   v1.use(bodyLimit100k());
+  v1.route('/', authRoutes);
   v1.route('/', courierReadRoutes);
   v1.route('/', ordersRoutes);
   v1.route('/', paymentsRoutes);
