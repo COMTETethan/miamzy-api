@@ -174,3 +174,29 @@ Preuves dans [`preuves/bloc2/`](../preuves/bloc2/).
   - Échapper les apostrophes à la main (`q.replace("'", "''")`) : fragile (encodages, autres caractères spéciaux). Le paramètre règle le problème à la source.
   - Recherche plein texte PostgreSQL (`tsvector`) : plus puissante, mais inutile pour 20 restaurants et hors sujet.
   - Refuser les apostrophes dans `q` : « L'Atelier » est un vrai nom de restaurant. La sécurité ne doit pas dépendre du filtrage des caractères.
+
+## Étape 9 — Aucun secret dans le code
+
+- **Ce qu'on a décidé :**
+  - **Nos secrets** :
+    1. `JWT_SECRET`, la clé de signature des jetons : celui qui l'a fabrique des jetons admin ;
+    2. `POSTGRES_PASSWORD`, le mot de passe de la base (aussi présent dans `DATABASE_URL` et `TEST_DATABASE_URL`) ;
+    3. `SEED_PASSWORD` (facultatif), le mot de passe des comptes de démo ;
+    4. `ADMIN_PASSWORD`, utilisé une fois par `npm run admin:create`.
+
+    Redis n'a pas de mot de passe : il n'écoute que sur `127.0.0.1`. En production, il en faudrait un, rangé de la même façon.
+  - **Où ils vivent** : uniquement dans le fichier `.env` de chaque poste (droits 600), ignoré par Git (`.gitignore`) et jamais commité (preuve : `git log --all -- .env` est vide). Le code ne fait que **lire l'environnement** (`env.JWT_SECRET`), validé au démarrage.
+  - `.env.example` est versionné **sans aucune valeur** pour les secrets (`POSTGRES_PASSWORD=`, `JWT_SECRET=`, `<POSTGRES_PASSWORD>` dans les URL).
+  - **Nouveau membre du groupe** : `npm run env:init` crée son `.env` à partir de `.env.example` avec des secrets **aléatoires générés sur sa machine** (`openssl rand`). Rien ne circule entre nous : en développement, chacun a sa base et sa clé. En production, les secrets seraient dans le gestionnaire de secrets de l'hébergeur (variables d'environnement chiffrées), jamais dans le dépôt ni sur Discord.
+  - `docker-compose.yml` n'a **plus de valeur par défaut** pour un secret (`${POSTGRES_PASSWORD:?…}` au lieu de `${POSTGRES_PASSWORD:-change-me}`) : sans `.env`, Docker refuse de démarrer au lieu de prendre un mot de passe connu de tous.
+  - Clé de signature : 64 caractères aléatoires (`openssl rand -base64 48`). L'API **refuse de démarrer** si la clé fait moins de 32 caractères, contient moins de 16 caractères différents (`aaaa…`) ou ressemble à une valeur d'exemple (`change-me`, `secret`, `password`…). En test, une clé aléatoire est générée à chaque lancement.
+  - **Historique** : l'ancien mot de passe de développement `change-me` est dans l'historique (`.env.example`, `docker-compose.yml`, scripts de preuves du TP 1). Comme le dit l'astuce, on ne réécrit pas l'historique, on **change le secret** : le mot de passe de la base locale a été remplacé (`ALTER USER … PASSWORD`) par une valeur aléatoire qui n'est que dans `.env`. Preuve : `change-me` est refusé par PostgreSQL. La clé JWT et le nouveau mot de passe ne figurent dans aucun des commits.
+  - Les mots de passe de démo (`Miamzy2026!` au TP 1, `Miamzy-Demo-2026` aujourd'hui) restent visibles dans le dépôt : ce sont des données de test publiques, pas des secrets. Le seed refuse de tourner en production, et `SEED_PASSWORD` permet de les changer.
+- **Pourquoi :**
+  - Un dépôt public est copié en quelques minutes par des robots qui cherchent des clés. Git n'oublie rien : un secret retiré dans le commit suivant reste lisible avec `git show` (cas 8 de la partie 1). La seule réponse à un secret qui a fuité est de le **remplacer**.
+  - Avec la clé JWT, on signe un jeton `role: ADMIN` valide : toute la sécurité des étapes 2 à 5 en dépend. 32 caractères aléatoires (≥ 192 bits ici) rendent la clé impossible à deviner par force brute.
+  - Un secret par défaut dans `docker-compose.yml` finit toujours en production « parce que ça marchait ».
+- **Ce qu'on a écarté, et pourquoi :**
+  - Réécrire l'historique (`git filter-repo`) pour effacer `change-me` : les clones et forks existants le gardent. Ça ne remplace pas la rotation, et ça casse l'historique partagé du groupe.
+  - Partager un `.env` commun dans le groupe (Discord, e-mail) : le secret se retrouve copié partout, sans contrôle. Chacun génère le sien.
+  - Un gestionnaire de secrets (Vault, Doppler…) pour le développement : disproportionné pour un projet local.
