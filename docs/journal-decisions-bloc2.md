@@ -200,3 +200,29 @@ Preuves dans [`preuves/bloc2/`](../preuves/bloc2/).
   - Réécrire l'historique (`git filter-repo`) pour effacer `change-me` : les clones et forks existants le gardent. Ça ne remplace pas la rotation, et ça casse l'historique partagé du groupe.
   - Partager un `.env` commun dans le groupe (Discord, e-mail) : le secret se retrouve copié partout, sans contrôle. Chacun génère le sien.
   - Un gestionnaire de secrets (Vault, Doppler…) pour le développement : disproportionné pour un projet local.
+
+## Étape 10 — Un jeton partenaire en lecture seule
+
+- **Ce qu'on a décidé :**
+  - **Ce que dit le jeton** : un JWT signé avec la même clé, de type `typ: "partner"`, qui porte trois limites :
+    - **à qui** : `jti`, l'identifiant d'une ligne de la nouvelle table `partner_tokens` (nom du partenaire, admin qui l'a émis) ;
+    - **à quoi** : `scope: "orders:read"`, le seul droit qui existe pour un partenaire ;
+    - **où** : `rid`, un seul restaurant.
+
+    S'y ajoute la durée, `exp` : 30 jours par défaut, 90 au maximum. Le jeton n'a **pas de rôle** : ce n'est pas un utilisateur.
+  - **Où on vérifie ce droit** :
+    1. `requireAuth` vérifie la signature puis, pour un jeton partenaire, **lit la ligne en base** : jeton inconnu, révoqué ou expiré ⇒ `401 TOKEN_REVOKED` ;
+    2. la règle de la route, `permit({ roles: ['ADMIN'], scopes: ['orders:read'] })` sur `GET /restaurants/{id}/orders` seulement. Toutes les autres routes utilisent `allow(...rôles)`, qui refuse un jeton partenaire (403) : créer, payer, lister les commandes des clients, changer un statut, routes admin ;
+    3. le service compare le restaurant demandé à celui du jeton : un autre restaurant ⇒ **403**.
+  - Réponse partenaire **minimale** : statut, nombre d'articles, montants, date. **Aucune donnée client** (ni identifiant, ni nom), lue avec un `select` dédié.
+  - **Retirer l'accès** : `DELETE /admin/partner-tokens/{id}` remplit `revoked_at` ; le jeton est refusé dès la requête suivante. Les autres partenaires ont leur propre ligne et ne sont pas touchés (preuve avec deux partenaires).
+  - Émission et révocation : routes **admin** uniquement. Le jeton est montré **une seule fois** à l'émission ; la base ne garde que ses caractéristiques, pas le jeton.
+- **Pourquoi :**
+  - C'est le contraire du cas 4 de la partie 1 (clé d'API NutriApp qui ouvrait les 12 000 adhérents) : une clé limitée à **qui / quoi / combien de temps**. Une fuite du jeton expose les statistiques d'un seul restaurant, en lecture, jusqu'à sa révocation.
+  - Un partenaire n'est pas un utilisateur : lui donner un rôle (même « CLIENT ») lui ouvrirait des routes par accident. Avec un type de jeton distinct, il ne passe que là où une règle l'accepte explicitement (refus par défaut, étape 5).
+  - Un JWT seul ne se révoque pas avant son expiration. Pour un jeton de 30 jours, c'est inacceptable ; la ligne en base permet de couper un partenaire précis tout de suite. Le coût (une lecture SQL par appel partenaire) ne touche que les partenaires.
+  - 403 et non 404 pour un autre restaurant : le partenaire connaît les restaurants. Ce qui compte, c'est que son jeton ne couvre pas celui-ci.
+- **Ce qu'on a écarté, et pourquoi :**
+  - Une clé d'API fixe dans un en-tête `X-Api-Key` : sans limite de ressource ni de durée intégrée, c'est exactement le cas 4.
+  - Une liste de révocation en mémoire : perdue au redémarrage et fausse avec plusieurs instances.
+  - Tout OAuth 2 (serveur d'autorisation, `client_credentials`, écran de consentement) : le sujet demande seulement l'idée du jeton limité. L'écran de consentement est le bonus (étape 12), non fait.
