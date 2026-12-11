@@ -1,0 +1,69 @@
+# Bloc 2, étape 1 — des comptes et des rôles
+# Généré le 2026-12-11T09:21:47Z par scripts/preuves/bloc2/etape-1.sh
+
+## 1. Inscription en envoyant "role": "ADMIN" : le compte est créé CLIENT, sans mot de passe dans la réponse
+$ curl -X POST http://localhost:3000/api/v1/auth/register -H 'Content-Type: application/json' -d '{"firstName":"Eve","lastName":"Pirate","email":"inscription.1796980907@exemple.fr","phone":"+33 6 12 34 56 78","password":"un-mot-de-passe-solide","role":"ADMIN"}'
+HTTP/1.1 201 Created
+content-type: application/json
+location: /api/v1/users/f585a440-d568-4af1-8647-0fd8719315a0/profile
+ratelimit-limit: 100
+ratelimit-remaining: 98
+ratelimit-reset: 55
+
+{
+  "id": "f585a440-d568-4af1-8647-0fd8719315a0",
+  "firstName": "Eve",
+  "lastName": "Pirate",
+  "email": "inscription.1796980907@exemple.fr",
+  "phone": "+33 6 12 34 56 78",
+  "role": "CLIENT",
+  "createdAt": "2026-12-11T09:21:47.272Z"
+}
+
+
+## 2. Le même compte en base : rôle CLIENT, mot de passe illisible (hash Argon2id)
+$ psql -c "SELECT email, role, password_hash FROM users WHERE email = 'inscription.1796980907@exemple.fr'"
+               email               |  role  |                                           password_hash                                           
+-----------------------------------+--------+---------------------------------------------------------------------------------------------------
+ inscription.1796980907@exemple.fr | CLIENT | $argon2id$v=19$m=19456,t=2,p=1$E4K7CvKrNsUcAvbGIlydiQ$cQoQGKhU3ioV0WO/nZNiAsnKzAVwM4TYVI0XMSGG4Mo
+(1 row)
+
+
+## 3. Table des utilisateurs : rôles et hash (comptes de démo + répartition)
+$ psql -c "SELECT email, role, left(password_hash, 40) || '…' AS password_hash FROM users WHERE role <> 'CLIENT' OR email LIKE 'client_@miamzy.fr' ORDER BY role, email"
+       email        |  role   |               password_hash               
+--------------------+---------+-------------------------------------------
+ client1@miamzy.fr  | CLIENT  | $argon2id$v=19$m=19456,t=2,p=1$u5FO9MTIz…
+ client2@miamzy.fr  | CLIENT  | $argon2id$v=19$m=19456,t=2,p=1$xNF82bZje…
+ livreur1@miamzy.fr | COURIER | $argon2id$v=19$m=19456,t=2,p=1$nqZDSTOcP…
+ livreur2@miamzy.fr | COURIER | $argon2id$v=19$m=19456,t=2,p=1$PNQmklBkh…
+ admin@miamzy.fr    | ADMIN   | $argon2id$v=19$m=19456,t=2,p=1$RMXWp0zbb…
+(5 rows)
+
+
+$ psql -c "SELECT role, count(*) AS comptes FROM users GROUP BY role ORDER BY role"
+  role   | comptes 
+---------+---------
+ CLIENT  |      52
+ COURIER |       2
+ ADMIN   |       1
+(3 rows)
+
+
+## 4. Aucun mot de passe en clair : aucun hash qui ne soit pas un Argon2id
+$ psql -c "SELECT count(*) AS hash_non_argon2id FROM users WHERE password_hash NOT LIKE '$argon2id$%'"
+ hash_non_argon2id 
+-------------------
+                 0
+(1 row)
+
+
+## 5. Deux comptes avec le MÊME mot de passe de démo ont des hash différents (sel unique par compte)
+$ psql -c "SELECT email, substr(password_hash, 31, 22) AS sel FROM users WHERE email IN ('client1@miamzy.fr', 'client2@miamzy.fr')"
+       email       |          sel           
+-------------------+------------------------
+ client2@miamzy.fr | $xNF82bZjev/ZgE5ehVUqX
+ client1@miamzy.fr | $u5FO9MTIzPgLbkfawlQKX
+(2 rows)
+
+
