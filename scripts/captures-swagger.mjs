@@ -16,7 +16,9 @@ const U = 'b0000000-0000-4000-8000-000000000001';
 const BROWSER = process.env.BROWSER ?? '/usr/bin/brave';
 const FILTER = process.argv[2] ?? '';
 const TMP = 'preuves/.tmp-captures';
-process.env.PGPASSWORD ??= 'change-me';
+// Mot de passe PostgreSQL lu dans .env (jamais écrit dans le dépôt).
+process.loadEnvFile?.();
+process.env.PGPASSWORD ??= process.env.POSTGRES_PASSWORD;
 const PSQL = 'psql -h localhost -p 5440 -U miamzy miamzy';
 
 const sh = (cmd) => execSync(cmd, { shell: '/bin/bash', encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });

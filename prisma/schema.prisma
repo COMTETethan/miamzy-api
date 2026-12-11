@@ -27,6 +27,13 @@ enum PaymentStatus {
   SUCCEEDED
 }
 
+/// Rôles (bloc 2, étape 1). Un compte créé par l'API est TOUJOURS un client.
+enum UserRole {
+  CLIENT
+  COURIER
+  ADMIN
+}
+
 enum DiscountType {
   PERCENTAGE
   FIXED_AMOUNT
@@ -40,11 +47,16 @@ model User {
   email        String   @unique @db.VarChar(255)
   phone        String   @db.VarChar(30)
   passwordHash String   @map("password_hash") @db.VarChar(255)
+  role         UserRole @default(CLIENT)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   orders          Order[]
   idempotencyKeys IdempotencyKey[]
+  // Bloc 2, étape 4 : commandes que ce compte (rôle COURIER) livre, et sa fiche livreur.
+  deliveries      Order[]          @relation("OrderCourier")
+  courierProfile  Courier?
+  partnerTokens   PartnerToken[]
 
   @@map("users")
 }
@@ -56,8 +68,9 @@ model Restaurant {
   deliveryFeeCents Int      @default(0) @map("delivery_fee_cents")
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  menuItems MenuItem[]
-  orders    Order[]
+  menuItems     MenuItem[]
+  orders        Order[]
+  partnerTokens PartnerToken[]
 
   @@map("restaurants")
 }
@@ -88,11 +101,14 @@ model Order {
   // Étape 7 (ajout rétrocompatible) : réduction appliquée et code promo utilisé.
   discountCents    Int         @default(0) @map("discount_cents")
   promoCodeId      String?     @map("promo_code_id") @db.Uuid
+  // Bloc 2, étape 4 : compte du livreur chargé de la commande (nullable : pas encore attribuée).
+  courierId        String?     @map("courier_id") @db.Uuid
   createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
   paidAt           DateTime?   @map("paid_at") @db.Timestamptz(3)
 
   user       User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  courier    User?       @relation("OrderCourier", fields: [courierId], references: [id], onDelete: SetNull)
   restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
   items      OrderItem[]
   payment    Payment?
@@ -101,6 +117,7 @@ model Order {
   // Index composite pour la pagination déterministe (ORDER BY created_at DESC, id DESC).
   @@index([createdAt(sort: Desc), id(sort: Desc)])
   @@index([userId])
+  @@index([courierId])
   @@index([restaurantId])
   @@index([promoCodeId])
   @@map("orders")
@@ -164,8 +181,11 @@ model IdempotencyKey {
 model Courier {
   id        String   @id @default(uuid()) @db.Uuid
   firstName String   @map("first_name") @db.VarChar(100)
+  // Bloc 2, étape 4 : compte (rôle COURIER) qui a le droit d'envoyer la position de ce livreur.
+  userId    String?  @unique @map("user_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  user     User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
   position CourierPosition?
 
   @@map("couriers")
@@ -199,4 +219,24 @@ model PromoCode {
   orders Order[]
 
   @@map("promo_codes")
+}
+
+/// Bloc 2, étape 10 — jetons partenaires (lecture seule, limités à UN restaurant). L'identifiant est le `jti` du JWT :
+/// révoquer = remplir `revoked_at` ; le jeton est alors refusé à la requête suivante, sans toucher aux autres.
+/// Le jeton lui-même n'est PAS stocké (seulement ses caractéristiques).
+model PartnerToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  partnerName  String    @map("partner_name") @db.VarChar(100)
+  restaurantId String    @map("restaurant_id") @db.Uuid
+  scope        String    @db.VarChar(50)
+  createdById  String    @map("created_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  createdBy  User       @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([restaurantId])
+  @@map("partner_tokens")
 }

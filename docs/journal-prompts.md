@@ -142,3 +142,32 @@ d'interruption et vérifie l'empreinte SHA-256 des fichiers avant et après.
 **Ce qu'on a dû corriger, et pourquoi** : le premier sabotage de la pagination cassait la
 syntaxe du fichier ; le test devenait rouge pour une mauvaise raison (erreur de compilation, pas
 régression détectée). Remplacé par un sabotage purement logique.
+
+---
+
+# Bloc 2 — « Attaquer, puis sécuriser » (partie 2)
+
+> Rédigé à partir de la session de travail avec l'IA, **à relire par le groupe** : gardez ce que vous avez
+> vérifié, reformulez avec vos mots. La partie 1 du bloc 2 (`REPONSES-BLOC2.md`) est faite **sans IA** :
+> l'IA n'y a pas touché.
+
+## Prompt du bloc 2 (étapes 1 à 11)
+
+**Ce qu'on a demandé à l'IA** : « Fais la partie 2, étape par étape, dans des commits différents (pas de
+co-auteur Claude), puis une PR pour fusionner la branche dans master. » Le sujet (page `tp.html`) lui a été
+donné à lire. Consigne ajoutée : ne pas modifier les scripts de preuves du TP 1, même s'ils échouent
+désormais (ils appellent l'API sans jeton).
+
+**Ce qu'elle a bien fait** :
+- Une branche `feat/bloc2-securite`, et pour chaque étape plusieurs commits séparés : code, tests, contrat, preuves et décisions. La suite complète passe à chaque étape.
+- Pour chaque étape : un script de preuve (`scripts/preuves/bloc2/etape-N.sh`) dont la sortie réelle est rangée dans `preuves/bloc2/`, des tests qui rejouent l'attaque (`tests/security/`) et une section dans le journal de décisions du bloc 2.
+- Des protections structurelles plutôt qu'au cas par cas : authentification globale, règle d'accès obligatoire sur chaque route (l'API refuse de démarrer sinon), filtre de propriété dans la requête SQL.
+- Elle a relié l'étape 9 du TP 1 (positions des livreurs, faite par Safia) à l'authentification, ce qui corrige la limite connue n° 3 notée dans le journal du TP 1.
+
+**Ce qu'on a dû corriger ou ce qu'elle a dû corriger, et pourquoi** :
+- Elle a voulu recharger la base de dev avec `prisma migrate reset` : Prisma l'a bloqué (action destructrice lancée par une IA). À la place, le seed met à jour les comptes de démo et l'attribution des livraisons **sans rien supprimer**.
+- Un commit du contrat OpenAPI de l'étape 7 contenait un YAML invalide (un `:` non protégé dans une description). Elle l'a vu en relançant la vérification du contrat et a corrigé ce même commit avant de publier la branche.
+- Deux tests du TP 1 qui comptent les requêtes SQL sont devenus instables (Prisma émet ses événements après la réponse). Ils attendent maintenant ces événements avant de mesurer : le test reste exigeant (0 requête SQL pour une requête refusée), il n'est pas affaibli.
+- Elle a supposé que Prisma échappait les jokers `%` et `_` de `contains`. Après vérification, ce n'est pas le cas (`?q=%` renvoyait les 20 restaurants), d'où l'ajout d'`escapeLike` et d'un test.
+- Étape 9 : le mot de passe de dev `change-me` était dans l'historique. Plutôt que réécrire l'historique, elle a changé le mot de passe de la base locale et retiré toute valeur par défaut.
+- Choix à valider par le groupe : champ non prévu **ignoré** (et non plus refusé) sur l'inscription, le profil et la commande ; quantité hors plage en **422** au lieu de 400 ; 404 pour la ressource d'un autre ; 403 pour la route admin.

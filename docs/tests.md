@@ -47,3 +47,10 @@ scripts/sabotage.sh profil        # renvoie l'objet base au lieu du DTO public (
 ```
 
 Le script affiche le diff du sabotage, lance les tests concernés (rouges attendus), **restaure** le fichier d'origine (aussi en cas d'interruption, via `trap`), vérifie le SHA-256 avant/après et l'absence de code saboté, puis relance toute la suite (verte attendue). Sorties réelles dans `preuves/etape-8/`.
+
+## Bloc 2 — tests d'attaque
+
+Les 57 tests de `tests/security/` rejouent chacun une attaque (jeton falsifié, IDOR, route réservée, force brute,
+mass assignment, injection SQL, secrets, jeton partenaire) et vérifient le refus **et** l'absence de modification
+en base. Ils sont lancés avec le reste par `npm test`, ou seuls par `npm run test:security`. Détail par fichier :
+[README](../README.md#tests) et [journal de décisions du bloc 2](journal-decisions-bloc2.md#étape-11--les-tests-de-sécurité).

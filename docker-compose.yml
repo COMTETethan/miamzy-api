@@ -5,7 +5,8 @@ services:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-miamzy}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      # Aucune valeur par défaut pour un secret : sans .env, `docker compose up` refuse de démarrer.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env (npm run env:init)}
       POSTGRES_DB: ${POSTGRES_DB:-miamzy}
     ports:
       - "127.0.0.1:5440:5432"
@@ -33,12 +34,15 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3000
-      DATABASE_URL: postgresql://${POSTGRES_USER:-miamzy}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-miamzy}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER:-miamzy}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}@postgres:5432/${POSTGRES_DB:-miamzy}?schema=public
       REDIS_URL: redis://redis:6379/0
       RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-100}
       RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-60}
       TRUST_PROXY: "false"
       IDEMPOTENCY_TTL_HOURS: ${IDEMPOTENCY_TTL_HOURS:-24}
+      # Pas de valeur par défaut : sans JWT_SECRET dans .env, `docker compose up` refuse de démarrer.
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET manquant dans .env (npm run env:init)}
+      JWT_TTL_SECONDS: ${JWT_TTL_SECONDS:-900}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

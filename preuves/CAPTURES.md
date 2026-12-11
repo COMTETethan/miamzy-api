@@ -48,7 +48,7 @@ docker compose exec api npx prisma db seed    # sans effet si la base est déjà
 API=http://localhost:3000
 R=a0000000-0000-4000-8000-000000000001        # restaurant de démo
 U=b0000000-0000-4000-8000-000000000001        # utilisateur de démo
-PSQL="psql postgresql://miamzy:change-me@localhost:5440/miamzy"
+PSQL="psql $(grep -E '^DATABASE_URL=' .env | cut -d= -f2- | sed 's/?schema=public//')"   # URL lue dans .env
 read -r I1 I2 <<< "$($PSQL -Atc "SELECT string_agg(id::text,' ') FROM (SELECT id FROM menu_items WHERE restaurant_id='$R' ORDER BY name LIMIT 2) t")"
 ```
 

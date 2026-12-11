@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/shared/db/prisma.js';
 import { FIXTURE, resetDatabase, seedFixtures } from './helpers/db.js';
-import { call, expectError } from './helpers/http.js';
+import { call, expectError, OTHER_CLIENT } from './helpers/http.js';
 import { createPendingOrder } from './helpers/orders.js';
 
-const pay = (orderId: string, key: string | null, method = 'CARD') =>
+const pay = (orderId: string, key: string | null, method = 'CARD', as?: { id: string; role: 'CLIENT' }) =>
   call(`/api/v1/orders/${orderId}/payments`, {
     method: 'POST',
+    as,
     body: { method },
     headers: key === null ? {} : { 'Idempotency-Key': key },
   });
@@ -84,7 +85,7 @@ describe('Étape 4 — paiement idempotent', () => {
     const key = crypto.randomUUID();
     const otherUsersOrder = await createPendingOrder(FIXTURE.otherUserId);
     const r1 = await pay(orderId, key);
-    const r2 = await pay(otherUsersOrder, key);
+    const r2 = await pay(otherUsersOrder, key, 'CARD', OTHER_CLIENT);
     expect([r1.status, r2.status]).toEqual([201, 201]);
     expect(r2.body.id).not.toBe(r1.body.id);
   });

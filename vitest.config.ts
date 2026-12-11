@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { defineConfig } from 'vitest/config';
 
 try {
@@ -28,6 +29,8 @@ export default defineConfig({
       TRUST_PROXY: 'true',
       RATE_LIMIT_MAX: '1000',
       RATE_LIMIT_WINDOW_SECONDS: '60',
+      // Clé de signature propre à chaque lancement des tests : aucune clé écrite dans le dépôt.
+      JWT_SECRET: randomBytes(48).toString('base64'),
     },
   },
 });

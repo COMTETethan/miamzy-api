@@ -20,6 +20,10 @@ export const FIXTURE = {
   sushiId: '66666666-6666-4666-8666-666666666661', // autre restaurant
   courierId: '77777777-7777-4777-8777-777777777771',
   otherCourierId: '77777777-7777-4777-8777-777777777772',
+  // Bloc 2 : comptes (rôle COURIER) des deux livreurs, et un admin.
+  courierUserId: '88888888-8888-4888-8888-888888888881',
+  otherCourierUserId: '88888888-8888-4888-8888-888888888882',
+  adminId: '99999999-9999-4999-8999-999999999999',
   deliveryFeeCents: 250,
 };
 
@@ -37,12 +41,15 @@ export async function seedFixtures(): Promise<void> {
     data: [
       { id: FIXTURE.userId, firstName: 'Camille', lastName: 'Durand', email: 'camille@test.fr', phone: '+33600000001', passwordHash: '$argon2id$fake-hash-for-tests' },
       { id: FIXTURE.otherUserId, firstName: 'Noé', lastName: 'Martin', email: 'noe@test.fr', phone: '+33600000002', passwordHash: '$argon2id$fake-hash-for-tests' },
+      { id: FIXTURE.courierUserId, firstName: 'Léa', lastName: 'Moreau', email: 'lea@test.fr', phone: '+33600000003', passwordHash: '$argon2id$fake-hash-for-tests', role: 'COURIER' },
+      { id: FIXTURE.otherCourierUserId, firstName: 'Karim', lastName: 'Benali', email: 'karim@test.fr', phone: '+33600000004', passwordHash: '$argon2id$fake-hash-for-tests', role: 'COURIER' },
+      { id: FIXTURE.adminId, firstName: 'Alex', lastName: 'Admin', email: 'admin@test.fr', phone: '+33600000005', passwordHash: '$argon2id$fake-hash-for-tests', role: 'ADMIN' },
     ],
   });
   await prisma.courier.createMany({
     data: [
-      { id: FIXTURE.courierId, firstName: 'Léa' },
-      { id: FIXTURE.otherCourierId, firstName: 'Karim' },
+      { id: FIXTURE.courierId, firstName: 'Léa', userId: FIXTURE.courierUserId },
+      { id: FIXTURE.otherCourierId, firstName: 'Karim', userId: FIXTURE.otherCourierUserId },
     ],
   });
   await prisma.restaurant.createMany({

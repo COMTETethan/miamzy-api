@@ -1,0 +1,112 @@
+# Bloc 2, étape 7 — des champs et des valeurs vérifiés
+# Généré le 2026-12-11T09:36:34Z par scripts/preuves/bloc2/etape-7.sh
+
+## 1. Modifier son profil en envoyant "role": "ADMIN" : le rôle ne change pas
+$ curl -X PATCH http://localhost:3000/api/v1/users/me -H 'Authorization: Bearer eyJhbGciOiJIU…' -H 'Content-Type: application/json' -d '{"phone":"+33 6 98 76 54 32","role":"ADMIN"}'
+HTTP/1.1 200 OK
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 97
+ratelimit-reset: 60
+
+{
+  "id": "b0000000-0000-4000-8000-000000000001",
+  "firstName": "Élisabeth",
+  "lastName": "Vidal",
+  "email": "client1@miamzy.fr",
+  "phone": "+33 6 98 76 54 32",
+  "role": "CLIENT",
+  "createdAt": "2025-09-22T09:35:05.919Z"
+}
+
+
+$ psql -c "SELECT email, role, phone FROM users WHERE email = 'client1@miamzy.fr'"
+       email       |  role  |       phone       
+-------------------+--------+-------------------
+ client1@miamzy.fr | CLIENT | +33 6 98 76 54 32
+(1 row)
+
+
+## 2. Créer une commande avec une quantité négative : 422
+$ curl -X POST http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders -H 'Authorization: Bearer eyJhbGciOiJIU…' -H 'Content-Type: application/json' -d '{"items":[{"menuItemId":"43339560-6c06-46e6-aedd-c1ad3fb916a5","quantity":-3}]}'
+HTTP/1.1 422 Unprocessable Entity
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 96
+ratelimit-reset: 60
+
+{
+  "error": {
+    "code": "INVALID_QUANTITY",
+    "message": "Chaque quantité doit être comprise entre 1 et 50.",
+    "details": {
+      "menuItemIds": [
+        "43339560-6c06-46e6-aedd-c1ad3fb916a5"
+      ]
+    },
+    "timestamp": "2026-12-11T09:36:34.490Z",
+    "path": "/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders"
+  }
+}
+
+
+## 3. Créer une commande en envoyant son propre prix (1 centime) : le prix envoyé est ignoré
+# prix de l'article sur la carte, en base : 960 centimes
+$ curl -X POST http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders -H 'Authorization: Bearer eyJhbGciOiJIU…' -H 'Content-Type: application/json' -d '{"items":[{"menuItemId":"43339560-6c06-46e6-aedd-c1ad3fb916a5","quantity":2,"unitPriceCents":1}],"totalCents":1,"status":"PAID"}'
+HTTP/1.1 201 Created
+content-type: application/json
+location: /api/v1/orders/bbf75b96-006a-4765-93b3-366c89c1aedc
+ratelimit-limit: 100
+ratelimit-remaining: 95
+ratelimit-reset: 60
+
+{
+  "id": "bbf75b96-006a-4765-93b3-366c89c1aedc",
+  "items": [
+    {
+      "name": "Burrata",
+      "unitPriceCents": 960,
+      "quantity": 2,
+      "lineTotalCents": 1920
+    }
+  ],
+  "subtotalCents": 1920,
+  "deliveryFeeCents": 249,
+  "totalCents": 2169,
+  "status": "PENDING"
+}
+
+
+$ psql -c "SELECT id, status, subtotal_cents, total_cents FROM orders WHERE user_id = 'b0000000-0000-4000-8000-000000000001' ORDER BY created_at DESC LIMIT 1"
+                  id                  | status  | subtotal_cents | total_cents 
+--------------------------------------+---------+----------------+-------------
+ bbf75b96-006a-4765-93b3-366c89c1aedc | PENDING |           1920 |        2169
+(1 row)
+
+
+## 4. Un statut de commande qui n'existe pas : 422
+$ curl -X PATCH http://localhost:3000/api/v1/orders/bbf75b96-006a-4765-93b3-366c89c1aedc/status -H 'Authorization: Bearer eyJhbGciOiJIU…' -H 'Content-Type: application/json' -d '{"status":"REMBOURSEE"}'
+HTTP/1.1 422 Unprocessable Entity
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 94
+ratelimit-reset: 60
+
+{
+  "error": {
+    "code": "INVALID_ORDER_STATUS",
+    "message": "Statut inconnu. Valeurs possibles : PENDING, PAID, DELIVERED, CANCELLED.",
+    "details": {
+      "allowed": [
+        "PENDING",
+        "PAID",
+        "DELIVERED",
+        "CANCELLED"
+      ]
+    },
+    "timestamp": "2026-12-11T09:36:34.549Z",
+    "path": "/api/v1/orders/bbf75b96-006a-4765-93b3-366c89c1aedc/status"
+  }
+}
+
+

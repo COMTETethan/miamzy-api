@@ -1,0 +1,16 @@
+# Fonctions communes aux preuves du bloc 2 (réutilise celles du TP 1 : header, call, callf, sql).
+source scripts/preuves/lib.sh
+DEMO_PASSWORD="${SEED_PASSWORD:-Miamzy-Demo-2026}"
+
+# login EMAIL [MOT_DE_PASSE] : affiche le jeton obtenu (rien d'autre).
+login() {
+  curl -s "$API/api/v1/auth/login" -H 'Content-Type: application/json' \
+    -d "{\"email\":\"$1\",\"password\":\"${2:-$DEMO_PASSWORD}\"}" | jq -r .accessToken
+}
+# Raccourci pour l'affichage : « Bearer <début du jeton>… » au lieu de 300 caractères.
+short() { echo "${1:0:24}…"; }
+
+# Affichage des commandes : un jeton (≈ 300 caractères) est abrégé en « Bearer eyJhbGciOi… ».
+# Seul l'AFFICHAGE est abrégé : la requête envoyée utilise le jeton complet.
+eval "$(declare -f quote_args | sed '1s/quote_args/quote_args_tp1/')"
+quote_args() { quote_args_tp1 "$@" | sed -E 's/(Bearer )(eyJ[A-Za-z0-9_-]{10})[A-Za-z0-9_.-]+/\1\2…/g'; }

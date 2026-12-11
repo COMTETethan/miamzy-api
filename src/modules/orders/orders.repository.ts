@@ -37,6 +37,19 @@ export const orderDetailSelect = {
   },
 } satisfies Prisma.OrderSelect;
 
+/** Vue « statistiques » d'une commande pour un partenaire : AUCUNE donnée sur le client (ni id, ni nom). */
+export const restaurantOrderSelect = {
+  id: true,
+  status: true,
+  subtotalCents: true,
+  deliveryFeeCents: true,
+  discountCents: true,
+  totalCents: true,
+  createdAt: true,
+  _count: { select: { items: true } },
+} satisfies Prisma.OrderSelect;
+export type RestaurantOrderRow = Prisma.OrderGetPayload<{ select: typeof restaurantOrderSelect }>;
+
 export type OrderSummaryRow = Prisma.OrderGetPayload<{ select: typeof orderSummarySelect }> & { itemsCount: number };
 export type OrderDetailRow = Prisma.OrderGetPayload<{ select: typeof orderDetailSelect }>;
 
@@ -53,8 +66,9 @@ export interface NewOrderData {
 
 export const ordersRepository = {
   /** Pagination en base : LIMIT/OFFSET + ORDER BY déterministe (created_at DESC, id DESC). */
-  async findPage(skip: number, take: number): Promise<OrderSummaryRow[]> {
+  async findPage(where: Prisma.OrderWhereInput, skip: number, take: number): Promise<OrderSummaryRow[]> {
     const orders = await prisma.order.findMany({
+      where,
       skip,
       take,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -71,12 +85,33 @@ export const ordersRepository = {
     return orders.map((o) => ({ ...o, itemsCount: countByOrder.get(o.id) ?? 0 }));
   },
 
-  count(): Promise<number> {
-    return prisma.order.count();
+  findRestaurantPage(restaurantId: string, skip: number, take: number): Promise<RestaurantOrderRow[]> {
+    return prisma.order.findMany({
+      where: { restaurantId },
+      skip,
+      take,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: restaurantOrderSelect,
+    });
   },
 
-  findById(id: string, db: Tx = prisma): Promise<OrderDetailRow | null> {
-    return db.order.findUnique({ where: { id }, select: orderDetailSelect });
+  count(where: Prisma.OrderWhereInput): Promise<number> {
+    return prisma.order.count({ where });
+  },
+
+  /**
+   * Lit une commande SI elle est visible par l'appelant : le filtre de propriété fait partie de la requête SQL
+   * (WHERE id = $1 AND user_id = $2). Une commande d'un autre est donc « introuvable », exactement comme une
+   * commande qui n'existe pas.
+   */
+  findVisible(id: string, visibility: Prisma.OrderWhereInput, db: Tx = prisma): Promise<OrderDetailRow | null> {
+    return db.order.findFirst({ where: { id, ...visibility }, select: orderDetailSelect });
+  },
+
+  /** Changement de statut CONDITIONNEL : n'aboutit que si la commande est encore dans l'état attendu. */
+  async updateStatus(id: string, from: string, to: string): Promise<boolean> {
+    const data = { status: to as 'DELIVERED' | 'CANCELLED' };
+    return (await prisma.order.updateMany({ where: { id, status: from as 'PAID' | 'PENDING' }, data })).count === 1;
   },
 
   /** Création imbriquée commande + lignes : Prisma l'exécute dans UNE transaction (tout ou rien). */

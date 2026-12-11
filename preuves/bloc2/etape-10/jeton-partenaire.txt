@@ -1,0 +1,153 @@
+# Bloc 2, étape 10 — un jeton partenaire en lecture seule
+# Généré le 2026-12-11T09:43:45Z par scripts/preuves/bloc2/etape-10.sh
+
+## 0. L'admin émet un jeton limité à la LECTURE des commandes du restaurant a0000000-0000-4000-8000-000000000001
+$ curl -X POST http://localhost:3000/api/v1/admin/partner-tokens -H 'Authorization: Bearer <jeton admin>' -d '{"partnerName":"StatResto","restaurantId":"a0000000-0000-4000-8000-000000000001","ttlDays":30}'
+{
+  "id": "1d0838da-2c08-46e1-90d6-0738ee6d7973",
+  "partnerName": "StatResto",
+  "restaurantId": "a0000000-0000-4000-8000-000000000001",
+  "scopes": [
+    "orders:read"
+  ],
+  "createdAt": "2026-12-11T09:43:45.945Z",
+  "expiresAt": "2027-01-10T09:43:45.944Z",
+  "revokedAt": null,
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5…",
+  "tokenType": "Bearer"
+}
+# Ce que le jeton dit de lui-même (partie centrale décodée) :
+{"sub":"partner:1d0838da-2c08-46e1-90d6-0738ee6d7973","typ":"partner","jti":"1d0838da-2c08-46e1-90d6-0738ee6d7973","rid":"a0000000-0000-4000-8000-000000000001","scope":"orders:read","iss":"miamzy-api","iat":1796982225,"exp":1799574225}
+
+## 1. Avec ce jeton, lire les commandes de CE restaurant : 200 (sans aucune donnée client)
+$ curl 'http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders?limit=5' -H 'Authorization: Bearer eyJhbGciOiJIU…'
+HTTP/1.1 200 OK
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 96
+ratelimit-reset: 60
+
+{
+  "pagination": {
+    "page": 1,
+    "limit": 5,
+    "total": 301,
+    "totalPages": 61
+  },
+  "premiere_commande": {
+    "id": "bbf75b96-006a-4765-93b3-366c89c1aedc",
+    "status": "PENDING",
+    "itemsCount": 1,
+    "subtotalCents": 1920,
+    "deliveryFeeCents": 249,
+    "discountCents": 0,
+    "totalCents": 2169,
+    "currency": "EUR",
+    "createdAt": "2026-12-11T09:36:34.508Z"
+  }
+}
+
+
+## 2. Avec ce jeton, créer ou payer une commande : 403
+$ curl -X POST http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders -H 'Authorization: Bearer eyJhbGciOiJIU…' -H 'Content-Type: application/json' -d '{"items":[{"menuItemId":"43339560-6c06-46e6-aedd-c1ad3fb916a5","quantity":1}]}'
+HTTP/1.1 403 Forbidden
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 95
+ratelimit-reset: 60
+
+{
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "Vous n'avez pas le droit d'effectuer cette action.",
+    "details": null,
+    "timestamp": "2026-12-11T09:43:45.991Z",
+    "path": "/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders"
+  }
+}
+
+
+$ curl -X POST http://localhost:3000/api/v1/orders/bbf75b96-006a-4765-93b3-366c89c1aedc/payments -H 'Authorization: Bearer eyJhbGciOiJIU…' -H 'Content-Type: application/json' -H 'Idempotency-Key: ba88dcf6-4152-461d-93a4-553fcb71cc14' -d '{"method":"CARD"}'
+HTTP/1.1 403 Forbidden
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 94
+ratelimit-reset: 60
+
+{
+  "code": "FORBIDDEN",
+  "message": "Vous n'avez pas le droit d'effectuer cette action."
+}
+
+
+## 3. Avec ce jeton, lire les commandes d'un AUTRE restaurant : 403
+$ curl http://localhost:3000/api/v1/restaurants/e793b6bb-d463-4b12-939a-9875994b5012/orders -H 'Authorization: Bearer eyJhbGciOiJIU…'
+HTTP/1.1 403 Forbidden
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 93
+ratelimit-reset: 60
+
+{
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "Vous n'avez pas le droit d'effectuer cette action.",
+    "details": null,
+    "timestamp": "2026-12-11T09:43:46.015Z",
+    "path": "/api/v1/restaurants/e793b6bb-d463-4b12-939a-9875994b5012/orders"
+  }
+}
+
+
+## 4. Retirer l'accès à CE partenaire sans toucher aux autres
+# un second partenaire (CompteurPlus) a aussi un jeton ; l'admin révoque celui de StatResto :
+$ curl -X DELETE http://localhost:3000/api/v1/admin/partner-tokens/1d0838da-2c08-46e1-90d6-0738ee6d7973 -H 'Authorization: Bearer eyJhbGciOiJIU…'
+HTTP/1.1 204 No Content
+ratelimit-limit: 100
+ratelimit-remaining: 91
+ratelimit-reset: 60
+content-type: text/plain; charset=UTF-8
+
+
+
+# StatResto :
+$ curl 'http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders?limit=1' -H 'Authorization: Bearer eyJhbGciOiJIU…'
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 90
+ratelimit-reset: 60
+www-authenticate: Bearer realm="miamzy", error="invalid_token"
+
+{
+  "code": "TOKEN_REVOKED",
+  "message": "Ce jeton a été révoqué."
+}
+
+
+# CompteurPlus, lui, n'est pas touché :
+$ curl 'http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders?limit=1' -H 'Authorization: Bearer eyJhbGciOiJIU…'
+HTTP/1.1 200 OK
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 89
+ratelimit-reset: 60
+
+{
+  "pagination": {
+    "page": 1,
+    "limit": 1,
+    "total": 301,
+    "totalPages": 301
+  }
+}
+
+
+$ psql -c "SELECT partner_name, scope, restaurant_id, expires_at::date, revoked_at IS NOT NULL AS revoque FROM partner_tokens ORDER BY created_at DESC LIMIT 2"
+ partner_name |    scope    |            restaurant_id             | expires_at | revoque 
+--------------+-------------+--------------------------------------+------------+---------
+ CompteurPlus | orders:read | a0000000-0000-4000-8000-000000000001 | 2027-01-10 | f
+ StatResto    | orders:read | a0000000-0000-4000-8000-000000000001 | 2027-01-10 | t
+(2 rows)
+
+

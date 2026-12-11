@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { FIXTURE, resetDatabase, seedFixtures } from './helpers/db.js';
-import { call } from './helpers/http.js';
+import { ADMIN, call, COURIER } from './helpers/http.js';
 import { createPendingOrder } from './helpers/orders.js';
 
 interface Schema { required?: string[]; properties?: Record<string, unknown> }
@@ -24,6 +24,18 @@ beforeAll(async () => {
 });
 
 describe('Contrat OpenAPI respecté par l’implémentation', () => {
+  it('POST /auth/register → Account ; POST /auth/login → AccessToken', async () => {
+    const credentials = { email: 'contrat@test.fr', password: 'mot-de-passe-de-test' };
+    const created = await call('/api/v1/auth/register', {
+      method: 'POST',
+      token: null,
+      body: { firstName: 'Contrat', lastName: 'Test', phone: '+33600000009', ...credentials },
+    });
+    expectMatchesContract(created.body, 'Account');
+    const login = await call('/api/v1/auth/login', { method: 'POST', token: null, body: credentials });
+    expectMatchesContract(login.body, 'AccessToken');
+  });
+
   it('GET /orders → OrderPage / OrderSummary / Pagination', async () => {
     const res = await call('/api/v1/orders');
     expectMatchesContract(res.body, 'OrderPage');
@@ -47,9 +59,24 @@ describe('Contrat OpenAPI respecté par l’implémentation', () => {
   });
 
   it('PUT et GET /couriers/{id}/position → CourierPosition', async () => {
-    const put = await call(`/api/v1/couriers/${FIXTURE.courierId}/position`, { method: 'PUT', body: { latitude: 45.76, longitude: 4.83 } });
+    const put = await call(`/api/v1/couriers/${FIXTURE.courierId}/position`, { method: 'PUT', as: COURIER, body: { latitude: 45.76, longitude: 4.83 } });
     expectMatchesContract(put.body, 'CourierPosition');
-    expectMatchesContract((await call(`/api/v1/couriers/${FIXTURE.courierId}/position`)).body, 'CourierPosition');
+    expectMatchesContract((await call(`/api/v1/couriers/${FIXTURE.courierId}/position`, { as: COURIER })).body, 'CourierPosition');
+  });
+
+  it('GET /restaurants?q= → RestaurantPage / Restaurant', async () => {
+    const res = await call('/api/v1/restaurants?q=burger');
+    expectMatchesContract(res.body, 'RestaurantPage');
+    expectMatchesContract(res.body.data[0], 'Restaurant');
+  });
+
+  it('POST /admin/partner-tokens → PartnerToken ; GET /restaurants/{id}/orders → RestaurantOrder', async () => {
+    const issued = await call('/api/v1/admin/partner-tokens', { method: 'POST', as: ADMIN, body: { partnerName: 'Contrat', restaurantId: FIXTURE.restaurantId } });
+    const { accessToken, tokenType, ...token } = issued.body;
+    expect([typeof accessToken, tokenType]).toEqual(['string', 'Bearer']);
+    expectMatchesContract(token, 'PartnerToken');
+    const orders = await call(`/api/v1/restaurants/${FIXTURE.restaurantId}/orders`, { token: accessToken });
+    expectMatchesContract(orders.body.data[0], 'RestaurantOrder');
   });
 
   it('erreurs → ErrorResponse', async () => {

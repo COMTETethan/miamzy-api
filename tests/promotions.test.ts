@@ -11,7 +11,7 @@ const cart = [
   { menuItemId: FIXTURE.friesId, quantity: 1 },
 ];
 const SUBTOTAL = 2970;
-const order = (extra: Record<string, unknown> = {}) => call(url, { method: 'POST', body: { userId: FIXTURE.userId, items: cart, ...extra } });
+const order = (extra: Record<string, unknown> = {}) => call(url, { method: 'POST', body: { items: cart, ...extra } });
 
 beforeEach(async () => {
   await resetDatabase();
@@ -72,8 +72,11 @@ describe('Étape 7 — codes promo sans casser l’existant', () => {
     expectError(await order({ promoCode: 'x' }), 400, 'VALIDATION_ERROR');
   });
 
-  it('le client ne peut pas imposer sa réduction (champ inconnu refusé)', async () => {
-    expectError(await order({ discountCents: 2970 }), 400, 'VALIDATION_ERROR');
+  it('le client ne peut pas imposer sa réduction (champ non prévu ignoré, réduction calculée par le serveur)', async () => {
+    const res = await order({ discountCents: 2970 });
+    expect(res.status).toBe(201);
+    expect(res.body.discountCents).toBe(0);
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: res.body.id } })).discountCents).toBe(0);
   });
 
   it('la base refuse une réduction supérieure au sous-total (contrainte CHECK)', async () => {

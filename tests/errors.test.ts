@@ -18,7 +18,7 @@ describe('Étape 2 — erreurs au format unique', () => {
   });
 
   it('panier vide → 422 EMPTY_CART avec un message qui dit quoi corriger, et rien en base', async () => {
-    const res = await call(ordersUrl, { method: 'POST', body: { userId: FIXTURE.userId, items: [] } });
+    const res = await call(ordersUrl, { method: 'POST', body: { items: [] } });
     expectError(res, 422, 'EMPTY_CART');
     expect(res.body.error.message).toMatch(/au moins un article/);
     expect(await prisma.order.count()).toBe(0);
@@ -35,10 +35,10 @@ describe('Étape 2 — erreurs au format unique', () => {
   });
 
   it('données invalides → 400 VALIDATION_ERROR avec le détail des champs', async () => {
-    const res = await call(ordersUrl, { method: 'POST', body: { userId: 'pas-un-uuid', items: [{ menuItemId: FIXTURE.burgerId, quantity: 0 }] } });
+    const res = await call(ordersUrl, { method: 'POST', body: { items: [{ menuItemId: 'pas-un-uuid', quantity: 'deux' }] } });
     expectError(res, 400, 'VALIDATION_ERROR');
     const paths = res.body.error.details.map((d: { path: string }) => d.path);
-    expect(paths).toEqual(expect.arrayContaining(['userId', 'items.0.quantity']));
+    expect(paths).toEqual(expect.arrayContaining(['items.0.menuItemId', 'items.0.quantity']));
   });
 
   it('identifiant mal formé dans l’URL → 400 et pas 500', async () => {
@@ -46,7 +46,7 @@ describe('Étape 2 — erreurs au format unique', () => {
   });
 
   it('article d’un autre restaurant → 422 MENU_ITEM_NOT_IN_RESTAURANT', async () => {
-    const res = await call(ordersUrl, { method: 'POST', body: { userId: FIXTURE.userId, items: [{ menuItemId: FIXTURE.sushiId, quantity: 1 }] } });
+    const res = await call(ordersUrl, { method: 'POST', body: { items: [{ menuItemId: FIXTURE.sushiId, quantity: 1 }] } });
     expectError(res, 422, 'MENU_ITEM_NOT_IN_RESTAURANT');
     expect(res.body.error.details).toEqual({ menuItemIds: [FIXTURE.sushiId] });
   });
@@ -54,7 +54,7 @@ describe('Étape 2 — erreurs au format unique', () => {
   it('restaurant inexistant → 404 RESTAURANT_NOT_FOUND', async () => {
     const res = await call('/api/v1/restaurants/00000000-0000-4000-8000-000000000000/orders', {
       method: 'POST',
-      body: { userId: FIXTURE.userId, items: [{ menuItemId: FIXTURE.burgerId, quantity: 1 }] },
+      body: { items: [{ menuItemId: FIXTURE.burgerId, quantity: 1 }] },
     });
     expectError(res, 404, 'RESTAURANT_NOT_FOUND');
   });

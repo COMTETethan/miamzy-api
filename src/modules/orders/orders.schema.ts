@@ -18,13 +18,23 @@ export const listOrdersQuerySchema = z.object({
 });
 export type ListOrdersQuery = z.output<typeof listOrdersQuerySchema>;
 
-const cartLineSchema = z.strictObject({
+/**
+ * Ligne de panier : le client envoie un article et une quantité, RIEN d'autre. Un prix, un nom ou un total envoyé
+ * est ignoré (z.object retire les champs non prévus) : le prix est toujours celui de la carte, en base.
+ * La quantité doit être un entier ; sa plage (1 à 50) est une règle métier vérifiée par le service (422).
+ */
+const cartLineSchema = z.object({
   menuItemId: z.uuid({ message: 'menuItemId doit être un UUID.' }),
-  quantity: z.int().min(1).max(50),
+  quantity: z.int({ message: 'quantity doit être un nombre entier.' }),
 });
+export const MIN_QUANTITY = 1;
+export const MAX_QUANTITY = 50;
 
-export const createOrderBodySchema = z.strictObject({
-  userId: z.uuid({ message: 'userId doit être un UUID.' }),
+/**
+ * Corps de création de commande. Bloc 2 : `userId` n'en fait plus partie (le client est celui du jeton) ;
+ * `z.object` IGNORE les champs non prévus (ex. un `userId` envoyé par une ancienne application).
+ */
+export const createOrderBodySchema = z.object({
   // Le panier vide est volontairement accepté ici : c'est une règle MÉTIER (422 EMPTY_CART), vérifiée dans le service.
   items: z
     .array(cartLineSchema)
@@ -40,3 +50,11 @@ export const createOrderBodySchema = z.strictObject({
     .nullish(),
 });
 export type CreateOrderInput = z.output<typeof createOrderBodySchema>;
+
+/** Statuts connus. Le corps est lu comme une simple chaîne : une valeur inconnue est une erreur MÉTIER (422). */
+export const ORDER_STATUSES = ['PENDING', 'PAID', 'DELIVERED', 'CANCELLED'] as const;
+export type OrderStatusValue = (typeof ORDER_STATUSES)[number];
+
+export const updateStatusBodySchema = z.object({
+  status: z.string({ message: 'status est obligatoire.' }).trim().max(30),
+});

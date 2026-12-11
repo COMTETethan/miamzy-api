@@ -20,6 +20,22 @@ const envSchema = z.object({
   COURIER_IP_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(600),
   TRUST_PROXY: booleanString,
   IDEMPOTENCY_TTL_HOURS: z.coerce.number().int().min(1).default(24),
+  // Bloc 2 — clé de signature des jetons (HS256). Jamais dans le code : uniquement dans l'environnement.
+  JWT_SECRET: z
+    .string()
+    .min(32, { message: 'JWT_SECRET doit faire au moins 32 caractères.' })
+    // Une valeur d'exemple ou répétitive (« aaaa… », « change-me-change-me… ») n'est pas aléatoire.
+    .refine((secret) => new Set(secret).size >= 16, { message: 'JWT_SECRET doit être aléatoire (générez-le : openssl rand -base64 48).' })
+    .refine((secret) => !/change.?me|secret|password|example|exemple/i.test(secret), {
+      message: 'JWT_SECRET ressemble à une valeur d’exemple : générez-en une aléatoire.',
+    }),
+  // Durée de vie du jeton d'accès : 15 minutes au plus (configurable vers le bas pour tester l'expiration).
+  JWT_TTL_SECONDS: z.coerce.number().int().min(1).max(900).default(900),
+  // Bloc 2, étape 6 — anti force brute : N échecs sur un compte ⇒ compte bloqué pendant LOGIN_LOCK_SECONDS.
+  LOGIN_MAX_FAILURES: z.coerce.number().int().min(1).default(5),
+  LOGIN_LOCK_SECONDS: z.coerce.number().int().min(1).default(900),
+  // Filet par IP (une machine qui essaie un mot de passe sur des milliers de comptes différents).
+  LOGIN_IP_MAX_FAILURES: z.coerce.number().int().min(1).default(20),
 });
 
 // En local, charge .env s'il existe (ne remplace jamais une variable déjà définie).
@@ -32,8 +48,8 @@ try {
 export type Env = z.infer<typeof envSchema>;
 
 /** Valide les variables d'environnement au démarrage : l'API refuse de démarrer si elles sont invalides. */
-function loadEnv(): Env {
-  const parsed = envSchema.safeParse(process.env);
+export function parseEnv(source: Record<string, string | undefined> = process.env): Env {
+  const parsed = envSchema.safeParse(source);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Configuration invalide :\n${issues}`);
@@ -41,4 +57,4 @@ function loadEnv(): Env {
   return parsed.data;
 }
 
-export const env = loadEnv();
+export const env = parseEnv();

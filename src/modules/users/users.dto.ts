@@ -29,3 +29,39 @@ export function toPublicUserProfile(row: PublicProfileRow): PublicUserProfileDto
     ordersCount: row._count.orders,
   };
 }
+
+/**
+ * DTO du compte, renvoyé UNIQUEMENT à son propriétaire (inscription, « mon compte »).
+ * Liste blanche : le hash du mot de passe n'en fait jamais partie.
+ */
+export interface AccountDto {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  role: 'CLIENT' | 'COURIER' | 'ADMIN';
+  createdAt: string;
+}
+
+export interface AccountRow {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  role: 'CLIENT' | 'COURIER' | 'ADMIN';
+  createdAt: Date;
+}
+
+export function toAccountDto(row: AccountRow): AccountDto {
+  return {
+    id: row.id,
+    firstName: row.firstName,
+    lastName: row.lastName,
+    email: row.email,
+    phone: row.phone,
+    role: row.role,
+    createdAt: row.createdAt.toISOString(),
+  };
+}

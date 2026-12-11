@@ -1,0 +1,142 @@
+# Bloc 2, étape 11 — les tests de sécurité
+# Généré le 2026-12-11T09:47:13Z par scripts/preuves/bloc2/etape-11.sh
+
+## 1. Les tests d'attaque : 8 fichiers, 57 tests
+  tests/security/acces.test.ts              9 tests
+  tests/security/champs.test.ts             6 tests
+  tests/security/force-brute.test.ts        6 tests
+  tests/security/injection.test.ts          6 tests
+  tests/security/jetons.test.ts             8 tests
+  tests/security/partenaire.test.ts         8 tests
+  tests/security/roles.test.ts              9 tests
+  tests/security/secrets.test.ts            5 tests
+
+## 2. UNE commande pour toute la suite (tests du TP 1 compris)
+$ npm test -- --reporter=verbose
+ RUN  v4.1.12 /home/ethan/Documents/Ynov/M2/web-services/TP1
+ ✓ tests/security/force-brute.test.ts > Attaque : force brute sur un compte > 5 échecs ⇒ le 6e appel reçoit 429 avec Retry-After, même avec le BON mot de passe 203ms
+ ✓ tests/security/force-brute.test.ts > Attaque : force brute sur un compte > le blocage suit le compte, pas l’adresse : changer d’IP ne le contourne pas 139ms
+ ✓ tests/security/force-brute.test.ts > Attaque : force brute sur un compte > un compte INCONNU se bloque de la même façon (pas d’indice sur l’existence du compte) 164ms
+ ✓ tests/security/force-brute.test.ts > Attaque : force brute sur un compte > une IP qui essaie un mot de passe sur beaucoup de comptes est bloquée (filet par IP, 20 échecs) 468ms
+ ✓ tests/security/force-brute.test.ts > Attaque : force brute sur un compte > les échecs sont journalisés SANS le mot de passe tenté (ni l’e-mail complet) 63ms
+ ✓ tests/security/force-brute.test.ts > Attaque : force brute sur un compte > une connexion réussie remet le compteur du compte à zéro 241ms
+ ✓ tests/couriers.test.ts > Étape 9 — position des livreurs > un livreur envoie sa position, un client la lit 63ms
+ ✓ tests/couriers.test.ts > Étape 9 — position des livreurs > remplace la position au lieu d’en ajouter : une seule ligne par livreur 28ms
+ ✓ tests/couriers.test.ts > Étape 9 — position des livreurs > refuse les coordonnées impossibles (400) sans rien écrire 20ms
+ ✓ tests/couriers.test.ts > Étape 9 — position des livreurs > livreur inconnu : 404 ; position pas encore envoyée : 404 distinct ; id invalide : 400 19ms
+ ✓ tests/couriers.test.ts > Étape 9 — position des livreurs > un livreur qui spamme reçoit des 429 (format uniforme + Retry-After) 32ms
+ ✓ tests/couriers.test.ts > Étape 9 — position des livreurs > les autres livreurs ne sont pas ralentis, même depuis la MÊME adresse IP 37ms
+ ✓ tests/couriers.test.ts > Étape 9 — position des livreurs > le spam des livreurs ne consomme pas le quota général de l’IP (les clients lisent toujours) 39ms
+ ✓ tests/couriers.test.ts > Étape 9 — position des livreurs > une requête refusée n’envoie AUCUNE requête SQL à PostgreSQL 229ms
+ ✓ tests/couriers.test.ts > Étape 9 — position des livreurs > la lecture reste soumise à la limite générale par IP 39ms
+ ✓ tests/rate-limit.test.ts > Étape 6 — rate limiting par IP (Redis) > au-delà de 5 requêtes : 429 au format uniforme + Retry-After 73ms
+ ✓ tests/rate-limit.test.ts > Étape 6 — rate limiting par IP (Redis) > un deuxième client (autre IP) n’est pas bloqué par le premier 28ms
+ ✓ tests/rate-limit.test.ts > Étape 6 — rate limiting par IP (Redis) > une requête refusée n’envoie AUCUNE requête SQL à PostgreSQL 334ms
+ ✓ tests/rate-limit.test.ts > Étape 6 — rate limiting par IP (Redis) > le compteur est partagé entre deux instances de l’API (via Redis) 29ms
+ ✓ tests/rate-limit.test.ts > Étape 6 — rate limiting par IP (Redis) > une requête POST bloquée ne crée rien (le corps n’est même pas lu) 37ms
+ ✓ tests/payments.test.ts > Étape 4 — paiement idempotent > 3 envois avec la même clé ⇒ 3 réponses identiques et UN SEUL paiement en base 98ms
+ ✓ tests/payments.test.ts > Étape 4 — paiement idempotent > 10 requêtes CONCURRENTES avec la même clé ⇒ un seul paiement, 10 réponses identiques 43ms
+ ✓ tests/payments.test.ts > Étape 4 — paiement idempotent > clé absente ⇒ 400 IDEMPOTENCY_KEY_MISSING et aucun paiement 26ms
+ ✓ tests/payments.test.ts > Étape 4 — paiement idempotent > clé mal formée ⇒ 400 IDEMPOTENCY_KEY_INVALID 18ms
+ ✓ tests/payments.test.ts > Étape 4 — paiement idempotent > même clé avec un contenu différent ⇒ 409 IDEMPOTENCY_KEY_REUSED 37ms
+ ✓ tests/payments.test.ts > Étape 4 — paiement idempotent > nouvelle clé ⇒ nouvelle opération (nouveau paiement sur une autre commande) 30ms
+ ✓ tests/payments.test.ts > Étape 4 — paiement idempotent > nouvelle clé sur une commande déjà payée ⇒ traitée comme une nouvelle opération, refusée par la règle métier (409) 28ms
+ ✓ tests/payments.test.ts > Étape 4 — paiement idempotent > la même clé utilisée par deux utilisateurs différents ne se mélange pas 28ms
+ ✓ tests/payments.test.ts > Étape 4 — paiement idempotent > une clé expirée est libérée 29ms
+ ✓ tests/security/roles.test.ts > Attaque : appeler la route admin sans être admin > admin ⇒ 200 et les commandes de TOUS les clients 84ms
+ ✓ tests/security/roles.test.ts > Attaque : appeler la route admin sans être admin > client ⇒ 403 FORBIDDEN ; livreur ⇒ 403 ; sans jeton ⇒ 401 33ms
+ ✓ tests/security/roles.test.ts > Attaque : un client qui se déclare lui-même livré > le livreur de la commande la passe à « livrée » ; un client ⇒ 403 et rien ne change 36ms
+ ✓ tests/security/roles.test.ts > Attaque : un client qui se déclare lui-même livré > un autre livreur ⇒ 404 ; une commande non payée ⇒ 409 ; un livreur ne peut pas annuler ⇒ 409 36ms
+ ✓ tests/security/roles.test.ts > Attaque : un client qui se déclare lui-même livré > un admin annule une commande non payée 31ms
+ ✓ tests/security/roles.test.ts > Attaque : utiliser un rôle pour une action qui n’est pas la sienne > un livreur ou un admin ne crée pas de commande et ne paie pas (403) 37ms
+ ✓ tests/security/roles.test.ts > Attaque : utiliser un rôle pour une action qui n’est pas la sienne > un client n’envoie pas de position de livreur (403) 30ms
+ ✓ tests/security/roles.test.ts > Refus par défaut > chaque route de /api/v1 déclare une règle d’accès 28ms
+ ✓ tests/security/roles.test.ts > Refus par défaut > une route ajoutée SANS règle empêche l’API de démarrer 34ms
+ ✓ tests/security/acces.test.ts > Attaque : lire les commandes des autres > la liste ne contient que les commandes du client connecté 85ms
+ ✓ tests/security/acces.test.ts > Attaque : lire les commandes des autres > la commande d’un autre ⇒ 404, exactement comme une commande inexistante 33ms
+ ✓ tests/security/acces.test.ts > Attaque : lire les commandes des autres > un livreur ne voit que les commandes qu’il livre ; un admin voit tout 31ms
+ ✓ tests/security/acces.test.ts > Attaque : lire le profil d’un autre > le profil d’un autre ⇒ même réponse qu’un profil inexistant (404) 31ms
+ ✓ tests/security/acces.test.ts > Attaque : lire le profil d’un autre > « mon compte » se déduit du jeton : impossible de viser quelqu’un d’autre 27ms
+ ✓ tests/security/acces.test.ts > Attaque : payer (ou faire payer) la commande d’un autre > payer la commande d’un autre ⇒ refusé (404) et rien en base 31ms
+ ✓ tests/security/acces.test.ts > Attaque : payer (ou faire payer) la commande d’un autre > créer une commande « au nom » d’un autre (userId dans le corps) ⇒ créée pour l’appelant 28ms
+ ✓ tests/security/acces.test.ts > Attaque : suivre ou usurper un livreur > un livreur ne peut pas envoyer la position d’un autre (404) 29ms
+ ✓ tests/security/acces.test.ts > Attaque : suivre ou usurper un livreur > un client qui n’est pas livré par ce livreur ne peut pas le suivre (404) 30ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > sans code promo : exactement le comportement V1 (mêmes champs, mêmes montants) 65ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > promoCode: null est accepté comme une absence de code 19ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > code pourcentage valide : 10 % du sous-total (arrondi à l’inférieur), calculé côté serveur 18ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > code montant fixe valide, insensible à la casse et aux espaces 17ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > montant fixe supérieur au panier : réduction plafonnée, total jamais négatif 18ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > code inconnu → 422 PROMO_CODE_INVALID, et aucune commande créée 17ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > code expiré → 422 PROMO_CODE_INVALID, et aucune commande créée 16ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > code inactif → 422 PROMO_CODE_INVALID, et aucune commande créée 12ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > code mal formé → 400 VALIDATION_ERROR 12ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > le client ne peut pas imposer sa réduction (champ non prévu ignoré, réduction calculée par le serveur) 18ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > la base refuse une réduction supérieure au sous-total (contrainte CHECK) 25ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > règles de calcul (fonction pure) 15ms
+ ✓ tests/promotions.test.ts > Étape 7 — codes promo sans casser l’existant > les listes et le détail exposent aussi les nouveaux champs 36ms
+ ✓ tests/security/partenaire.test.ts > Émission du jeton partenaire > un admin émet un jeton limité à la lecture des commandes d’un restaurant 80ms
+ ✓ tests/security/partenaire.test.ts > Émission du jeton partenaire > un client ne peut pas s’émettre un jeton partenaire (403) 26ms
+ ✓ tests/security/partenaire.test.ts > Attaque : un partenaire qui veut plus que lire les commandes de SON restaurant > lire les commandes de ce restaurant ⇒ 200, sans aucune donnée client 40ms
+ ✓ tests/security/partenaire.test.ts > Attaque : un partenaire qui veut plus que lire les commandes de SON restaurant > créer ou payer une commande ⇒ 403, et rien en base 51ms
+ ✓ tests/security/partenaire.test.ts > Attaque : un partenaire qui veut plus que lire les commandes de SON restaurant > les autres routes (commandes des clients, statut, admin, profils) ⇒ 403 39ms
+ ✓ tests/security/partenaire.test.ts > Attaque : un partenaire qui veut plus que lire les commandes de SON restaurant > lire les commandes d’un AUTRE restaurant ⇒ 403 32ms
+ ✓ tests/security/partenaire.test.ts > Attaque : un partenaire qui veut plus que lire les commandes de SON restaurant > jeton modifié pour viser un autre restaurant ⇒ 401 (signature) ; jeton bien signé mais inconnu en base ⇒ 401 29ms
+ ✓ tests/security/partenaire.test.ts > Retirer l’accès à un partenaire sans toucher aux autres > jeton révoqué ⇒ 401 TOKEN_REVOKED ; le jeton d’un autre partenaire marche toujours 39ms
+ ✓ tests/contract.test.ts > Contrat OpenAPI respecté par l’implémentation > POST /auth/register → Account ; POST /auth/login → AccessToken 55ms
+ ✓ tests/contract.test.ts > Contrat OpenAPI respecté par l’implémentation > GET /orders → OrderPage / OrderSummary / Pagination 12ms
+ ✓ tests/contract.test.ts > Contrat OpenAPI respecté par l’implémentation > GET /orders/{id} → Order / OrderItem 6ms
+ ✓ tests/contract.test.ts > Contrat OpenAPI respecté par l’implémentation > POST /orders/{id}/payments → Payment 13ms
+ ✓ tests/contract.test.ts > Contrat OpenAPI respecté par l’implémentation > GET /users/{id}/profile → PublicUserProfile 3ms
+ ✓ tests/contract.test.ts > Contrat OpenAPI respecté par l’implémentation > PUT et GET /couriers/{id}/position → CourierPosition 9ms
+ ✓ tests/contract.test.ts > Contrat OpenAPI respecté par l’implémentation > GET /restaurants?q= → RestaurantPage / Restaurant 4ms
+ ✓ tests/contract.test.ts > Contrat OpenAPI respecté par l’implémentation > POST /admin/partner-tokens → PartnerToken ; GET /restaurants/{id}/orders → RestaurantOrder 6ms
+ ✓ tests/contract.test.ts > Contrat OpenAPI respecté par l’implémentation > erreurs → ErrorResponse 2ms
+ ✓ tests/errors.test.ts > Étape 2 — erreurs au format unique > commande inexistante → 404 ORDER_NOT_FOUND 59ms
+ ✓ tests/errors.test.ts > Étape 2 — erreurs au format unique > panier vide → 422 EMPTY_CART avec un message qui dit quoi corriger, et rien en base 23ms
+ ✓ tests/errors.test.ts > Étape 2 — erreurs au format unique > JSON illisible → 400 INVALID_JSON (jamais 500) 14ms
+ ✓ tests/errors.test.ts > Étape 2 — erreurs au format unique > corps qui n’est pas du JSON → 415 UNSUPPORTED_MEDIA_TYPE 16ms
+ ✓ tests/errors.test.ts > Étape 2 — erreurs au format unique > données invalides → 400 VALIDATION_ERROR avec le détail des champs 17ms
+ ✓ tests/errors.test.ts > Étape 2 — erreurs au format unique > identifiant mal formé dans l’URL → 400 et pas 500 16ms
+ ✓ tests/errors.test.ts > Étape 2 — erreurs au format unique > article d’un autre restaurant → 422 MENU_ITEM_NOT_IN_RESTAURANT 14ms
+ ✓ tests/errors.test.ts > Étape 2 — erreurs au format unique > restaurant inexistant → 404 RESTAURANT_NOT_FOUND 14ms
+ ✓ tests/errors.test.ts > Étape 2 — erreurs au format unique > route inconnue → 404 ROUTE_NOT_FOUND au même format 12ms
+ ✓ tests/profile.test.ts > Étape 5 — profil sans fuite > la table users contient bien email, téléphone et mot de passe haché 44ms
+ ✓ tests/profile.test.ts > Étape 5 — profil sans fuite > le profil renvoie EXACTEMENT les champs publics (liste blanche), sans email/téléphone/hash 32ms
+ ✓ tests/profile.test.ts > Étape 5 — profil sans fuite > les réponses de commandes (création, détail, liste) ne contiennent pas l’utilisateur complet 39ms
+ ✓ tests/profile.test.ts > Étape 5 — profil sans fuite > une colonne ajoutée DEMAIN à la table users n’est pas exposée automatiquement 48ms
+ ✓ tests/profile.test.ts > Étape 5 — profil sans fuite > utilisateur inexistant → 404 USER_NOT_FOUND 16ms
+ ✓ tests/security/champs.test.ts > Attaque : se donner un rôle (mass assignment) > modifier son profil en envoyant "role": "ADMIN" ⇒ le rôle ne change pas 61ms
+ ✓ tests/security/champs.test.ts > Attaque : se donner un rôle (mass assignment) > ni l’e-mail, ni le hash, ni l’identifiant ne se modifient par cette route 24ms
+ ✓ tests/security/champs.test.ts > Attaque : se donner un rôle (mass assignment) > s’inscrire en envoyant "role": "ADMIN" ⇒ compte CLIENT 44ms
+ ✓ tests/security/champs.test.ts > Attaque : imposer son prix > prix envoyé (ligne et total) ⇒ ignoré, prix de la carte appliqué et stocké 32ms
+ ✓ tests/security/champs.test.ts > Attaque : des valeurs hors de ce qui est permis > quantité négative (ou nulle, ou démesurée) ⇒ 422 INVALID_QUANTITY et rien en base 17ms
+ ✓ tests/security/champs.test.ts > Attaque : des valeurs hors de ce qui est permis > statut de commande qui n’existe pas ⇒ 422 INVALID_ORDER_STATUS 27ms
+ ✓ tests/security/injection.test.ts > Recherche de restaurants > ?q=piz renvoie les pizzerias (insensible à la casse) 57ms
+ ✓ tests/security/injection.test.ts > Recherche de restaurants > q manquant ⇒ 400 21ms
+ ✓ tests/security/injection.test.ts > Attaque : injection SQL dans q > ?q=' OR '1'='1 ⇒ 0 résultat, pas toute la table 13ms
+ ✓ tests/security/injection.test.ts > Attaque : injection SQL dans q > les autres charges classiques ne renvoient rien et ne cassent rien 20ms
+ ✓ tests/security/injection.test.ts > Attaque : injection SQL dans q > les jokers LIKE sont du texte : « % » et « _ » ne renvoient pas toute la table 16ms
+ ✓ tests/security/injection.test.ts > Attaque : injection SQL dans q > aucune requête du projet n’est construite en collant du texte (pas de $queryRawUnsafe / $executeRawUnsafe dans src/) 15ms
+ ✓ tests/security/jetons.test.ts > Attaque : appeler l’API sans jeton ou avec un jeton périmé > sans jeton ⇒ 401 AUTHENTICATION_REQUIRED sur toutes les routes du TP 1, avec WWW-Authenticate 58ms
+ ✓ tests/security/jetons.test.ts > Attaque : appeler l’API sans jeton ou avec un jeton périmé > jeton expiré ⇒ 401 TOKEN_EXPIRED 16ms
+ ✓ tests/security/jetons.test.ts > Attaque : appeler l’API sans jeton ou avec un jeton périmé > jeton sans date d’expiration (pourtant bien signé) ⇒ 401 14ms
+ ✓ tests/security/jetons.test.ts > Attaque : appeler l’API sans jeton ou avec un jeton périmé > en-tête Authorization mal formé ⇒ 401 16ms
+ ✓ tests/security/jetons.test.ts > Attaque : modifier son jeton pour devenir admin (incident 3 du cours) > rôle changé à la main dans le contenu, signature d’origine ⇒ 401 13ms
+ ✓ tests/security/jetons.test.ts > Attaque : modifier son jeton pour devenir admin (incident 3 du cours) > jeton non signé (alg: none) ⇒ 401 13ms
+ ✓ tests/security/jetons.test.ts > Attaque : modifier son jeton pour devenir admin (incident 3 du cours) > jeton signé avec une autre clé ⇒ 401 15ms
+ ✓ tests/security/jetons.test.ts > Attaque : modifier son jeton pour devenir admin (incident 3 du cours) > jeton signé avec notre clé mais un autre algorithme (HS512) ⇒ 401 17ms
+ ✓ tests/pagination.test.ts > Étape 3 — pagination des commandes > sans paramètre : une seule page de 20, métadonnées calculées en base 26ms
+ ✓ tests/pagination.test.ts > Étape 3 — pagination des commandes > limit=100000 est plafonné à 100 (et la valeur appliquée est renvoyée) 6ms
+ ✓ tests/pagination.test.ts > Étape 3 — pagination des commandes > la page suivante est accessible, sans recouvrement, dans un ordre déterministe 18ms
+ ✓ tests/pagination.test.ts > Étape 3 — pagination des commandes > la dernière page est partielle et au-delà la liste est vide 8ms
+ ✓ tests/pagination.test.ts > Étape 3 — pagination des commandes > la requête SQL envoyée à PostgreSQL contient LIMIT/OFFSET (pas de lecture complète) 6ms
+ ✓ tests/pagination.test.ts > Étape 3 — pagination des commandes > paramètres invalides → 400 3ms
+ ✓ tests/security/secrets.test.ts > Attaque : deviner ou retrouver la clé de signature > l’API refuse de démarrer sans JWT_SECRET, ou avec une clé courte, répétitive ou d’exemple 2ms
+ ✓ tests/security/secrets.test.ts > Attaque : deviner ou retrouver la clé de signature > le fichier .env est ignoré par Git et n’a jamais été versionné 9ms
+ ✓ tests/security/secrets.test.ts > Attaque : deviner ou retrouver la clé de signature > .env.example ne contient aucune valeur pour les secrets 0ms
+ ✓ tests/security/secrets.test.ts > Attaque : deviner ou retrouver la clé de signature > docker-compose.yml n’a pas de valeur par défaut pour les secrets 0ms
+ ✓ tests/security/secrets.test.ts > Attaque : deviner ou retrouver la clé de signature > la clé et le mot de passe actuels ne sont nulle part dans l’historique Git 52ms
+ Test Files  16 passed (16)
+      Tests  122 passed (122)
+   Start at  10:47:13
+   Duration  9.50s (transform 251ms, setup 1.14s, import 1.40s, tests 5.24s, environment 1ms)
