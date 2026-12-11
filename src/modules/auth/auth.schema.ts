@@ -13,3 +13,9 @@ export const registerBodySchema = z.object({
   password: z.string().min(12, { message: 'Le mot de passe doit faire au moins 12 caractères.' }).max(128),
 });
 export type RegisterInput = z.output<typeof registerBodySchema>;
+
+export const loginBodySchema = z.object({
+  email: z.string().trim().toLowerCase().min(1).max(255),
+  password: z.string().min(1).max(128),
+});
+export type LoginInput = z.output<typeof loginBodySchema>;

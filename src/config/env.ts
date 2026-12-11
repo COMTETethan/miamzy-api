@@ -20,6 +20,10 @@ const envSchema = z.object({
   COURIER_IP_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(600),
   TRUST_PROXY: booleanString,
   IDEMPOTENCY_TTL_HOURS: z.coerce.number().int().min(1).default(24),
+  // Bloc 2 — clé de signature des jetons (HS256). Jamais dans le code : uniquement dans l'environnement.
+  JWT_SECRET: z.string().min(32, { message: 'JWT_SECRET doit faire au moins 32 caractères.' }),
+  // Durée de vie du jeton d'accès : 15 minutes au plus (configurable vers le bas pour tester l'expiration).
+  JWT_TTL_SECONDS: z.coerce.number().int().min(1).max(900).default(900),
 });
 
 // En local, charge .env s'il existe (ne remplace jamais une variable déjà définie).

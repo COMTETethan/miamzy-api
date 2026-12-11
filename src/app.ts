@@ -6,6 +6,7 @@ import { docsRoutes } from './modules/docs/docs.routes.js';
 import { ordersRoutes } from './modules/orders/orders.routes.js';
 import { paymentsRoutes } from './modules/payments/payments.routes.js';
 import { usersRoutes } from './modules/users/users.routes.js';
+import { requireAuth } from './shared/auth/require-auth.js';
 import { AppError } from './shared/errors/app-error.js';
 import { handleError, handleNotFound } from './shared/errors/error-handler.js';
 import { clientIp, rateLimit, type RateLimitOptions } from './shared/middleware/rate-limit.js';
@@ -70,6 +71,7 @@ export function createApp(options: AppOptions = {}) {
         exposeHeaders: false, // les en-têtes RateLimit-* décrivent la limite PAR LIVREUR, la seule qui compte pour lui
         ...options.courierIpRateLimit,
       }),
+      requireAuth,
       bodyLimit100k(),
     ),
   );
@@ -86,7 +88,10 @@ export function createApp(options: AppOptions = {}) {
   );
   // Corps limités à 100 Ko : un JSON géant est refusé (413) avant même d'être lu.
   v1.use(bodyLimit100k());
+  // Routes PUBLIQUES (inscription, connexion) : montées AVANT l'authentification.
   v1.route('/', authRoutes);
+  // Tout ce qui suit exige un jeton valide (refus par défaut, y compris pour une route inconnue).
+  v1.use(requireAuth);
   v1.route('/', courierReadRoutes);
   v1.route('/', ordersRoutes);
   v1.route('/', paymentsRoutes);

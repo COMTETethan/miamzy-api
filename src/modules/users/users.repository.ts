@@ -23,6 +23,11 @@ export const accountSelect = {
 } satisfies Prisma.UserSelect;
 
 export const usersRepository = {
+  /** Seul endroit où le hash est lu : pour la vérification du mot de passe, jamais pour une réponse. */
+  findCredentials(email: string) {
+    return prisma.user.findUnique({ where: { email }, select: { id: true, role: true, passwordHash: true } });
+  },
+
   async emailExists(email: string): Promise<boolean> {
     return (await prisma.user.count({ where: { email } })) > 0;
   },

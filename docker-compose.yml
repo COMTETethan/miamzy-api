@@ -39,6 +39,9 @@ services:
       RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-60}
       TRUST_PROXY: "false"
       IDEMPOTENCY_TTL_HOURS: ${IDEMPOTENCY_TTL_HOURS:-24}
+      # Pas de valeur par défaut : sans JWT_SECRET dans .env, `docker compose up` refuse de démarrer.
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET manquant dans .env}
+      JWT_TTL_SECONDS: ${JWT_TTL_SECONDS:-900}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
