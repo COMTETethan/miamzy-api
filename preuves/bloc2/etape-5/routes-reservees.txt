@@ -1,0 +1,138 @@
+# Bloc 2, étape 5 — des routes réservées
+# Généré le 2026-12-11T09:33:21Z par scripts/preuves/bloc2/etape-5.sh
+
+## 1. La route admin appelée par l'ADMIN : 200, les commandes de tous les clients
+$ curl 'http://localhost:3000/api/v1/admin/orders?limit=100' -H 'Authorization: Bearer eyJhbGciOiJIU…'
+HTTP/1.1 200 OK
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 38
+ratelimit-reset: 18
+
+{
+  "pagination": {
+    "page": 1,
+    "limit": 100,
+    "total": 5049,
+    "totalPages": 51
+  },
+  "clients_differents_sur_la_page": 35,
+  "premiere": {
+    "id": "49b7fa83-7baa-4d4d-975e-800b461df5bc",
+    "user": {
+      "id": "b0000000-0000-4000-8000-000000000001",
+      "displayName": "Élisabeth V."
+    },
+    "status": "DELIVERED"
+  }
+}
+
+
+## 2. La même route appelée par un CLIENT : 403
+$ curl http://localhost:3000/api/v1/admin/orders -H 'Authorization: Bearer eyJhbGciOiJIU…'
+HTTP/1.1 403 Forbidden
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 37
+ratelimit-reset: 18
+
+{
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "Vous n'avez pas le droit d'effectuer cette action.",
+    "details": null,
+    "timestamp": "2026-12-11T09:33:21.767Z",
+    "path": "/api/v1/admin/orders"
+  }
+}
+
+
+## 3. La même route SANS jeton : 401
+$ curl http://localhost:3000/api/v1/admin/orders
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 36
+ratelimit-reset: 18
+www-authenticate: Bearer realm="miamzy"
+
+{
+  "error": {
+    "code": "AUTHENTICATION_REQUIRED",
+    "message": "Authentification requise : envoyez « Authorization: Bearer <jeton> ».",
+    "details": null,
+    "timestamp": "2026-12-11T09:33:21.777Z",
+    "path": "/api/v1/admin/orders"
+  }
+}
+
+
+## 4. Passer une commande à « livrée » : le client est refusé, son livreur réussit
+# client1 commande et paie ; la commande est confiée à livreur1 (pas de route d'attribution : faite en base).
+$ psql -c "SELECT o.id, u.email AS client, c.email AS livreur, o.status FROM orders o JOIN users u ON u.id = o.user_id JOIN users c ON c.id = o.courier_id WHERE o.id = '334c8c83-7dd0-4075-baa8-f2d0cb99ce8e'"
+                  id                  |      client       |      livreur       | status 
+--------------------------------------+-------------------+--------------------+--------
+ 334c8c83-7dd0-4075-baa8-f2d0cb99ce8e | client1@miamzy.fr | livreur1@miamzy.fr | PAID
+(1 row)
+
+
+# le CLIENT de la commande essaie de la déclarer livrée
+$ curl -X PATCH http://localhost:3000/api/v1/orders/334c8c83-7dd0-4075-baa8-f2d0cb99ce8e/status -H 'Authorization: Bearer eyJhbGciOiJIU…' -H 'Content-Type: application/json' -d '{"status":"DELIVERED"}'
+HTTP/1.1 403 Forbidden
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 33
+ratelimit-reset: 18
+
+{
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "Vous n'avez pas le droit d'effectuer cette action.",
+    "details": null,
+    "timestamp": "2026-12-11T09:33:21.842Z",
+    "path": "/api/v1/orders/334c8c83-7dd0-4075-baa8-f2d0cb99ce8e/status"
+  }
+}
+
+
+# son LIVREUR la déclare livrée
+$ curl -X PATCH http://localhost:3000/api/v1/orders/334c8c83-7dd0-4075-baa8-f2d0cb99ce8e/status -H 'Authorization: Bearer eyJhbGciOiJIU…' -H 'Content-Type: application/json' -d '{"status":"DELIVERED"}'
+HTTP/1.1 200 OK
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 32
+ratelimit-reset: 18
+
+{
+  "id": "334c8c83-7dd0-4075-baa8-f2d0cb99ce8e",
+  "status": "DELIVERED",
+  "user": {
+    "id": "b0000000-0000-4000-8000-000000000001",
+    "displayName": "Élisabeth V."
+  }
+}
+
+
+$ psql -c "SELECT id, status FROM orders WHERE id = '334c8c83-7dd0-4075-baa8-f2d0cb99ce8e'"
+                  id                  |  status   
+--------------------------------------+-----------
+ 334c8c83-7dd0-4075-baa8-f2d0cb99ce8e | DELIVERED
+(1 row)
+
+
+## 5. Refus par défaut : la règle d'accès de chaque route, lue dans l'application
+$ npx tsx scripts/print-policies.ts
+PUT    /api/v1/couriers/:courierId/position       COURIER
+POST   /api/v1/auth/register                      PUBLIQUE
+POST   /api/v1/auth/login                         PUBLIQUE
+GET    /api/v1/couriers/:courierId/position       CLIENT, COURIER, ADMIN
+GET    /api/v1/orders                             CLIENT, COURIER, ADMIN
+GET    /api/v1/orders/:orderId                    CLIENT, COURIER, ADMIN
+PATCH  /api/v1/orders/:orderId/status             COURIER, ADMIN
+POST   /api/v1/restaurants/:restaurantId/orders   CLIENT
+POST   /api/v1/orders/:orderId/payments           CLIENT
+GET    /api/v1/users/me                           CLIENT, COURIER, ADMIN
+GET    /api/v1/users/:userId/profile              CLIENT, COURIER, ADMIN
+GET    /api/v1/admin/orders                       ADMIN
+
+# Une route ajoutée sans allow(...) empêche l'API de démarrer (test « Refus par défaut » dans tests/security/roles.test.ts).

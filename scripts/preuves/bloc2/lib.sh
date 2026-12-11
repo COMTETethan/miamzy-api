@@ -11,3 +11,8 @@ login() {
 }
 # Raccourci pour l'affichage : « Bearer <début du jeton>… » au lieu de 300 caractères.
 short() { echo "${1:0:24}…"; }
+
+# Affichage des commandes : un jeton (≈ 300 caractères) est abrégé en « Bearer eyJhbGciOi… ».
+# Seul l'AFFICHAGE est abrégé : la requête envoyée utilise le jeton complet.
+eval "$(declare -f quote_args | sed '1s/quote_args/quote_args_tp1/')"
+quote_args() { quote_args_tp1 "$@" | sed -E 's/(Bearer )(eyJ[A-Za-z0-9_-]{10})[A-Za-z0-9_.-]+/\1\2…/g'; }

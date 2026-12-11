@@ -1,79 +1,79 @@
 # Bloc 2, étape 3 — un jeton qu'on ne peut pas modifier
-# Généré le 2026-12-11T09:26:28Z par scripts/preuves/bloc2/etape-3.sh
+# Généré le 2026-12-11T09:32:53Z par scripts/preuves/bloc2/etape-3.sh
 
 ## 0. Jeton authentique d'un CLIENT : accepté
 en-tête : {"alg":"HS256","typ":"JWT"}
-contenu : {"sub":"b0000000-0000-4000-8000-000000000001","role":"CLIENT","typ":"access","iss":"miamzy-api","iat":1796981188,"exp":1796982088,"jti":"d3b8a7fa-a6be-424a-b221-1954caf711f7"}
-$ curl 'http://localhost:3000/api/v1/orders?limit=1' -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJyb2xlIjoiQ0xJRU5UIiwidHlwIjoiYWNjZXNzIiwiaXNzIjoibWlhbXp5LWFwaSIsImlhdCI6MTc5Njk4MTE4OCwiZXhwIjoxNzk2OTgyMDg4LCJqdGkiOiJkM2I4YTdmYS1hNmJlLTQyNGEtYjIyMS0xOTU0Y2FmNzExZjcifQ.WwWhhPVHrzk1Jer8EqYX_YD_0u1S4qAZB1WuUIWlE_Q'
+contenu : {"sub":"b0000000-0000-4000-8000-000000000001","role":"CLIENT","typ":"access","iss":"miamzy-api","iat":1796981573,"exp":1796982473,"jti":"656e39ad-5aae-4b6d-b36b-b626f60a1033"}
+$ curl 'http://localhost:3000/api/v1/orders?limit=1' -H 'Authorization: Bearer eyJhbGciOiJIU…'
 HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 100
-ratelimit-remaining: 98
-ratelimit-reset: 60
+ratelimit-remaining: 76
+ratelimit-reset: 46
 
 {
   "pagination": {
     "page": 1,
     "limit": 1,
-    "total": 5046,
-    "totalPages": 5046
+    "total": 147,
+    "totalPages": 147
   }
 }
 
 
 ## 1. Rôle modifié à la main (CLIENT → ADMIN), signature d'origine conservée : 401
-contenu falsifié : {"sub":"b0000000-0000-4000-8000-000000000001","role":"ADMIN","typ":"access","iss":"miamzy-api","iat":1796981188,"exp":1796982088,"jti":"d3b8a7fa-a6be-424a-b221-1954caf711f7"}
-$ curl 'http://localhost:3000/api/v1/orders?limit=1' -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJyb2xlIjoiQURNSU4iLCJ0eXAiOiJhY2Nlc3MiLCJpc3MiOiJtaWFtenktYXBpIiwiaWF0IjoxNzk2OTgxMTg4LCJleHAiOjE3OTY5ODIwODgsImp0aSI6ImQzYjhhN2ZhLWE2YmUtNDI0YS1iMjIxLTE5NTRjYWY3MTFmNyJ9.WwWhhPVHrzk1Jer8EqYX_YD_0u1S4qAZB1WuUIWlE_Q'
+contenu falsifié : {"sub":"b0000000-0000-4000-8000-000000000001","role":"ADMIN","typ":"access","iss":"miamzy-api","iat":1796981573,"exp":1796982473,"jti":"656e39ad-5aae-4b6d-b36b-b626f60a1033"}
+$ curl 'http://localhost:3000/api/v1/orders?limit=1' -H 'Authorization: Bearer eyJhbGciOiJIU…'
 HTTP/1.1 401 Unauthorized
 content-type: application/json
 ratelimit-limit: 100
-ratelimit-remaining: 97
-ratelimit-reset: 60
+ratelimit-remaining: 75
+ratelimit-reset: 46
 www-authenticate: Bearer realm="miamzy", error="invalid_token"
 
 {
   "code": "INVALID_TOKEN",
   "message": "Jeton invalide.",
   "details": null,
-  "timestamp": "2026-12-11T09:26:28.669Z",
+  "timestamp": "2026-12-11T09:32:53.392Z",
   "path": "/api/v1/orders"
 }
 
 
 ## 2. Jeton sans signature ("alg": "none", troisième partie vide) : 401
 en-tête falsifié : {"alg":"none","typ":"JWT"}
-$ curl 'http://localhost:3000/api/v1/orders?limit=1' -H 'Authorization: Bearer eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiJiMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJyb2xlIjoiQURNSU4iLCJ0eXAiOiJhY2Nlc3MiLCJpc3MiOiJtaWFtenktYXBpIiwiaWF0IjoxNzk2OTgxMTg4LCJleHAiOjE3OTY5ODIwODgsImp0aSI6ImQzYjhhN2ZhLWE2YmUtNDI0YS1iMjIxLTE5NTRjYWY3MTFmNyJ9.'
+$ curl 'http://localhost:3000/api/v1/orders?limit=1' -H 'Authorization: Bearer eyJhbGciOiJub…'
 HTTP/1.1 401 Unauthorized
 content-type: application/json
 ratelimit-limit: 100
-ratelimit-remaining: 96
-ratelimit-reset: 60
+ratelimit-remaining: 74
+ratelimit-reset: 46
 www-authenticate: Bearer realm="miamzy", error="invalid_token"
 
 {
   "code": "INVALID_TOKEN",
   "message": "Jeton invalide.",
   "details": null,
-  "timestamp": "2026-12-11T09:26:28.681Z",
+  "timestamp": "2026-12-11T09:32:53.404Z",
   "path": "/api/v1/orders"
 }
 
 
 ## 3. Jeton signé avec une AUTRE clé (même algorithme HS256, rôle ADMIN) : 401
-clé de l'attaquant : lw72fRVY4MJNw5Db7qIlxhG7TPIdQPwYLDuW/52fAinbOQ8W9MEe/ogfWyYeqLM5
-$ curl 'http://localhost:3000/api/v1/orders?limit=1' -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJyb2xlIjoiQURNSU4iLCJ0eXAiOiJhY2Nlc3MiLCJpc3MiOiJtaWFtenktYXBpIiwiaWF0IjoxNzk2OTgxMTg4LCJleHAiOjE3OTY5ODIwODgsImp0aSI6ImQzYjhhN2ZhLWE2YmUtNDI0YS1iMjIxLTE5NTRjYWY3MTFmNyJ9.Ga0IZYL14ITFoBwCjkd1U7ucz2KFBDCRqUlPNFrduKs'
+clé de l'attaquant : 91IrhCWXi5HJewb1pv+qdWAJj9ZHKF2CV9tURNU7Is/RQZKINPSll6SuRMl/pdHW
+$ curl 'http://localhost:3000/api/v1/orders?limit=1' -H 'Authorization: Bearer eyJhbGciOiJIU…'
 HTTP/1.1 401 Unauthorized
 content-type: application/json
 ratelimit-limit: 100
-ratelimit-remaining: 95
-ratelimit-reset: 60
+ratelimit-remaining: 73
+ratelimit-reset: 46
 www-authenticate: Bearer realm="miamzy", error="invalid_token"
 
 {
   "code": "INVALID_TOKEN",
   "message": "Jeton invalide.",
   "details": null,
-  "timestamp": "2026-12-11T09:26:28.695Z",
+  "timestamp": "2026-12-11T09:32:53.419Z",
   "path": "/api/v1/orders"
 }
 

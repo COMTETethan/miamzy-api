@@ -93,3 +93,20 @@ Preuves dans [`preuves/bloc2/`](../preuves/bloc2/).
   - 403 : il révèle l'existence de la ressource.
   - Garder `userId` dans le corps et vérifier qu'il est égal à celui du jeton : deux sources pour la même information, c'est une erreur qui attend son heure.
   - Laisser un admin passer commande ou payer au nom d'un client : non demandé, et cela brouille la traçabilité.
+
+## Étape 5 — Des routes réservées
+
+- **Ce qu'on a décidé :**
+  - Routes réservées : `GET /admin/orders` (toutes les commandes de tous les clients) → **ADMIN** ; `PATCH /orders/{id}/status` → **COURIER, ADMIN** ; créer une commande et payer → **CLIENT** ; envoyer une position → **COURIER**. La liste complète, lue dans l'application elle-même, est dans la preuve (`scripts/print-policies.ts`).
+  - Le contrôle est déclaré **sur chaque route**, à côté du handler : `.get('/admin/orders', allow('ADMIN'), controller.listAllOrders)`. Un rôle non listé reçoit **403 FORBIDDEN** ; sans jeton c'est **401**, car l'authentification passe avant.
+  - **Refus par défaut, à deux niveaux** : (1) l'authentification est globale (étape 2), donc une route sans règle exige au moins un jeton ; (2) au démarrage, `assertEveryRouteHasPolicy(app)` parcourt toutes les routes de `/api/v1` et **refuse de démarrer** si l'une d'elles n'a ni `allow(...)` ni `publicRoute()`. Un test vérifie qu'une route ajoutée sans règle fait échouer le démarrage.
+  - Changement de statut : liste blanche des transitions **par rôle** (livreur : `PAID → DELIVERED` sur les commandes qu'il livre ; admin : `PAID → DELIVERED`, `PENDING → CANCELLED`). Statut inconnu : 422. Transition interdite : 409. Commande d'un autre livreur : 404. La mise à jour est conditionnelle (`UPDATE … WHERE id = $1 AND status = 'PAID'`) : deux requêtes simultanées ne peuvent pas la faire passer deux fois.
+  - Le service refuse aussi un CLIENT (seconde ligne de défense si la règle de la route était retirée par erreur).
+- **Pourquoi :**
+  - Cacher un bouton dans l'application ne protège rien : la route reste appelable avec curl (cas 5 de la partie 1). La règle doit être côté serveur, au niveau de la route.
+  - On oublie facilement un contrôle sur une nouvelle route. Avec le contrôle au démarrage, un oubli n'est pas « ouvert en production » : l'API ne démarre pas et le développeur le voit tout de suite.
+  - 403 et non 404 pour la route admin : son existence n'est pas un secret (elle est dans le contrat), seul son usage est réservé.
+- **Ce qu'on a écarté, et pourquoi :**
+  - Un middleware global avec une table « chemin → rôles » loin des routes : on ne voit plus la règle en lisant la route, et la table se désynchronise des chemins.
+  - Contrôler le rôle dans chaque contrôleur (`if (role !== 'ADMIN')`) : facile à oublier, sans vérification automatique.
+  - Une route d'attribution des commandes aux livreurs : non demandée. L'attribution est faite par le seed (et en base pour la preuve).
