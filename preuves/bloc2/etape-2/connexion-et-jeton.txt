@@ -1,0 +1,123 @@
+# Bloc 2, étape 2 — une connexion qui rend un jeton
+# Généré le 2026-12-11T09:24:26Z par scripts/preuves/bloc2/etape-2.sh
+
+## 1. Bons identifiants : 200 et un jeton signé
+$ curl -X POST http://localhost:3000/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"client1@miamzy.fr","password":"Miamzy-Demo-2026"}'
+HTTP/1.1 200 OK
+cache-control: no-store
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 99
+ratelimit-reset: 60
+
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJyb2xlIjoiQ0xJRU5UIiwidHlwIjoiYWNjZXNzIiwiaXNzIjoibWlhbXp5LWFwaSIsImlhdCI6MTc5Njk4MTA2NiwiZXhwIjoxNzk2OTgxOTY2LCJqdGkiOiIwMmI5ZDM2OS03N2UyLTQzMDMtODk0Yy0wYzdlOGVmNmI0ODQifQ.nESxsxdg7Iq-abaRxx1DSDFxQDHgOf79qzvstUjmqr0",
+  "tokenType": "Bearer",
+  "expiresIn": 900
+}
+
+
+## 2. Contenu du jeton (partie centrale décodée) : identifiant, rôle, dates — exp − iat = 900 s = 15 min
+$ cut -d. -f2 <<< "$TOKEN" | base64 -d | jq
+{
+  "sub": "b0000000-0000-4000-8000-000000000001",
+  "role": "CLIENT",
+  "typ": "access",
+  "iss": "miamzy-api",
+  "iat": 1796981066,
+  "exp": 1796981966,
+  "jti": "0591904e-82eb-4ae5-8008-437eec406fa6",
+  "exp - iat (s)": 900
+}
+
+## 3. Mauvais identifiants : 401, MÊME message que le compte existe ou non
+$ curl -X POST http://localhost:3000/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"client1@miamzy.fr","password":"mauvais-mot-de-passe"}'
+HTTP/1.1 401 Unauthorized
+cache-control: no-store
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 97
+ratelimit-reset: 60
+
+"E-mail ou mot de passe incorrect."
+
+
+$ curl -X POST http://localhost:3000/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"personne@miamzy.fr","password":"mauvais-mot-de-passe"}'
+HTTP/1.1 401 Unauthorized
+cache-control: no-store
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 96
+ratelimit-reset: 60
+
+"E-mail ou mot de passe incorrect."
+
+
+## 4. Toutes les routes du TP 1 sans jeton : 401
+GET    /api/v1/orders                                                              → 401
+GET    /api/v1/orders/fc48146d-4a9e-4fdd-b0d0-54c1292dd0f6                         → 401
+POST   /api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders             → 401
+POST   /api/v1/orders/fc48146d-4a9e-4fdd-b0d0-54c1292dd0f6/payments                → 401
+GET    /api/v1/users/b0000000-0000-4000-8000-000000000001/profile                  → 401
+
+$ curl http://localhost:3000/api/v1/orders
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 90
+ratelimit-reset: 60
+www-authenticate: Bearer realm="miamzy"
+
+{
+  "error": {
+    "code": "AUTHENTICATION_REQUIRED",
+    "message": "Authentification requise : envoyez « Authorization: Bearer <jeton> ».",
+    "details": null,
+    "timestamp": "2026-12-11T09:24:27.057Z",
+    "path": "/api/v1/orders"
+  }
+}
+
+
+## 5. Les mêmes routes AVEC le jeton : elles répondent (ex. la liste des commandes)
+$ curl 'http://localhost:3000/api/v1/orders?limit=1' -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJyb2xlIjoiQ0xJRU5UIiwidHlwIjoiYWNjZXNzIiwiaXNzIjoibWlhbXp5LWFwaSIsImlhdCI6MTc5Njk4MTA2NiwiZXhwIjoxNzk2OTgxOTY2LCJqdGkiOiIwNTkxOTA0ZS04MmViLTRhZTUtODAwOC00MzdlZWM0MDZmYTYifQ.aMCabb9NFOWAchmW0eLj_BCIEkkyKpLgJsg05NQyetU'
+HTTP/1.1 200 OK
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 89
+ratelimit-reset: 60
+
+{
+  "pagination": {
+    "page": 1,
+    "limit": 1,
+    "total": 5046,
+    "totalPages": 5046
+  }
+}
+
+
+## 6. Jeton expiré : 401 TOKEN_EXPIRED
+# Une 2e instance de l'API est lancée avec une durée de vie de 3 s (JWT_TTL_SECONDS=3, port 3001).
+$ curl http://localhost:3001/api/v1/orders?limit=1 -H 'Authorization: Bearer <jeton de 3 s>'   (tout de suite)
+HTTP 200
+$ sleep 4
+$ curl 'http://localhost:3001/api/v1/orders?limit=1' -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJyb2xlIjoiQ0xJRU5UIiwidHlwIjoiYWNjZXNzIiwiaXNzIjoibWlhbXp5LWFwaSIsImlhdCI6MTc5Njk4MTA2NywiZXhwIjoxNzk2OTgxMDcwLCJqdGkiOiJlNDVhYzJmNy1lMTRmLTQ2MjgtYjg2Ni0wOGQ5YTFmYjM0ODkifQ.u3wf_YzKYk1YD0TY6gopkIzVeZHp_m2Xu430k8p3oTw'
+HTTP/1.1 401 Unauthorized
+content-type: application/json
+ratelimit-limit: 100
+ratelimit-remaining: 86
+ratelimit-reset: 56
+www-authenticate: Bearer realm="miamzy", error="invalid_token"
+
+{
+  "error": {
+    "code": "TOKEN_EXPIRED",
+    "message": "Le jeton a expiré : reconnectez-vous.",
+    "details": null,
+    "timestamp": "2026-12-11T09:24:31.427Z",
+    "path": "/api/v1/orders"
+  }
+}
+
+
