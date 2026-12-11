@@ -56,6 +56,7 @@ model User {
   // Bloc 2, étape 4 : commandes que ce compte (rôle COURIER) livre, et sa fiche livreur.
   deliveries      Order[]          @relation("OrderCourier")
   courierProfile  Courier?
+  partnerTokens   PartnerToken[]
 
   @@map("users")
 }
@@ -67,8 +68,9 @@ model Restaurant {
   deliveryFeeCents Int      @default(0) @map("delivery_fee_cents")
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  menuItems MenuItem[]
-  orders    Order[]
+  menuItems     MenuItem[]
+  orders        Order[]
+  partnerTokens PartnerToken[]
 
   @@map("restaurants")
 }
@@ -217,4 +219,24 @@ model PromoCode {
   orders Order[]
 
   @@map("promo_codes")
+}
+
+/// Bloc 2, étape 10 — jetons partenaires (lecture seule, limités à UN restaurant). L'identifiant est le `jti` du JWT :
+/// révoquer = remplir `revoked_at` ; le jeton est alors refusé à la requête suivante, sans toucher aux autres.
+/// Le jeton lui-même n'est PAS stocké (seulement ses caractéristiques).
+model PartnerToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  partnerName  String    @map("partner_name") @db.VarChar(100)
+  restaurantId String    @map("restaurant_id") @db.Uuid
+  scope        String    @db.VarChar(50)
+  createdById  String    @map("created_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  createdBy  User       @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([restaurantId])
+  @@map("partner_tokens")
 }
