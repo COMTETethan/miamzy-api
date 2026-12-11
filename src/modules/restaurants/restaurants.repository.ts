@@ -12,6 +12,16 @@ export const restaurantsRepository = {
    *   SELECT … FROM restaurants WHERE name ILIKE $1 ORDER BY name, id LIMIT $2 OFFSET $3
    * Le texte reçu voyage SÉPARÉMENT de la requête ($1 = '%texte%') : il ne peut jamais en devenir une partie.
    */
+  findMenu(restaurantId: string) {
+    return prisma.restaurant.findUnique({
+      where: { id: restaurantId },
+      select: {
+        ...restaurantSelect,
+        menuItems: { select: { id: true, name: true, priceCents: true, isAvailable: true }, orderBy: { name: 'asc' } },
+      },
+    });
+  },
+
   search(q: string, skip: number, take: number) {
     const where = { name: { contains: escapeLike(q), mode: 'insensitive' } } satisfies Prisma.RestaurantWhereInput;
     return prisma.$transaction([

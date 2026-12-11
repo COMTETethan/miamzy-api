@@ -79,6 +79,13 @@ describe('Contrat OpenAPI respecté par l’implémentation', () => {
     expectMatchesContract(orders.body.data[0], 'RestaurantOrder');
   });
 
+  it('GET /restaurants/{id}/menu → RestaurantMenu ; GET /users/me (livreur) → Account avec courierId', async () => {
+    expectMatchesContract((await call(`/api/v1/restaurants/${FIXTURE.restaurantId}/menu`)).body, 'RestaurantMenu');
+    const me = await call('/api/v1/users/me', { as: COURIER });
+    expectMatchesContract(me.body, 'Account');
+    expect(me.body.courierId).toBe(FIXTURE.courierId);
+  });
+
   it('erreurs → ErrorResponse', async () => {
     const res = await call('/api/v1/orders/00000000-0000-4000-8000-000000000000');
     expect(Object.keys(res.body)).toEqual(['error']);

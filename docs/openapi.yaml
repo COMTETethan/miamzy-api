@@ -354,6 +354,25 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /api/v1/restaurants/{restaurantId}/menu:
+    get:
+      tags: [Restaurants]
+      operationId: getRestaurantMenu
+      summary: Carte d'un restaurant (articles et prix)
+      parameters:
+        - $ref: '#/components/parameters/RestaurantId'
+      responses:
+        '200':
+          description: Le restaurant et ses articles.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RestaurantMenu' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /api/v1/restaurants/{restaurantId}/orders:
     get:
       tags: [Restaurants]
@@ -885,6 +904,24 @@ components:
         name: { type: string, example: Pizzeria Marchal EI }
         city: { type: string, example: Lyon }
         deliveryFeeCents: { $ref: '#/components/schemas/Cents' }
+    RestaurantMenu:
+      type: object
+      required: [id, name, city, deliveryFeeCents, items]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        city: { type: string }
+        deliveryFeeCents: { $ref: '#/components/schemas/Cents' }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, name, priceCents, isAvailable]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              priceCents: { $ref: '#/components/schemas/Cents' }
+              isAvailable: { type: boolean }
     RestaurantPage:
       type: object
       required: [data, pagination]
@@ -931,8 +968,9 @@ components:
     Account:
       type: object
       description: Compte, renvoyé uniquement à son propriétaire. Jamais de mot de passe ni de hash.
-      required: [id, firstName, lastName, email, phone, role, createdAt]
+      required: [id, firstName, lastName, email, phone, role, createdAt, courierId]
       properties:
+        courierId: { type: [string, 'null'], format: uuid, description: Fiche livreur rattachée (rôle COURIER), sinon null. }
         id: { type: string, format: uuid }
         firstName: { type: string }
         lastName: { type: string }
