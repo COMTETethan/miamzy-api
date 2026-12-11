@@ -16,6 +16,7 @@ et les [preuves](preuves/bloc2/).
 
 | Document | Contenu |
 |----------|---------|
+| [`REPONSES.md`](REPONSES.md) / [`REPONSES-BLOC2.md`](REPONSES-BLOC2.md) | Études de cas (partie 1) du TP 1 et du bloc 2, rédigées par le groupe sans IA |
 | [`docs/openapi.yaml`](docs/openapi.yaml) | Contrat OpenAPI 3.1 (servi par Swagger UI sur `/docs`) |
 | [`docs/journal-decisions.md`](docs/journal-decisions.md) | Journal de décisions du TP 1, étape par étape (index : [`DECISIONS.md`](DECISIONS.md)) |
 | [`docs/journal-decisions-bloc2.md`](docs/journal-decisions-bloc2.md) | Journal de décisions du bloc 2 (sécurité), dont le tableau rôles / droits |
