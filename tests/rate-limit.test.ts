@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { prisma, sqlQueryLog } from '../src/shared/db/prisma.js';
 import { FIXTURE, resetDatabase, resetRedis, seedFixtures } from './helpers/db.js';
-import { callerFor, expectError } from './helpers/http.js';
+import { callerFor, expectError, settleSqlEvents } from './helpers/http.js';
 
 const LIMIT = 5;
 const call = callerFor(createApp({ rateLimit: { max: LIMIT, windowSeconds: 60 } }));
@@ -44,14 +44,18 @@ describe('Étape 6 — rate limiting par IP (Redis)', () => {
     const ip = '203.0.113.30';
     for (let i = 0; i < LIMIT; i++) await call(PROFILE, { ip });
 
+    // Prisma émet ses événements « query » après coup : on les laisse arriver avant chaque mesure.
+    await settleSqlEvents();
     const before = sqlQueryLog.count;
     const blocked = await call(PROFILE, { ip });
     expect(blocked.status).toBe(429);
-    expect(sqlQueryLog.count - before).toBe(0);
+    await settleSqlEvents();
+    expect(sqlQueryLog.count - before, sqlQueryLog.last.slice(-3).join(" | ")).toBe(0);
 
     // Contre-épreuve : la même route, pour un client non bloqué, interroge bien PostgreSQL.
     const allowed = await call(PROFILE, { ip: '198.51.100.99' });
     expect(allowed.status).toBe(200);
+    await settleSqlEvents();
     expect(sqlQueryLog.count - before).toBeGreaterThan(0);
   });
 

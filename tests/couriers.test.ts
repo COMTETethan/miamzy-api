@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { prisma, sqlQueryLog } from '../src/shared/db/prisma.js';
 import { FIXTURE, resetDatabase, resetRedis, seedFixtures } from './helpers/db.js';
-import { callerFor, expectError } from './helpers/http.js';
+import { callerFor, expectError, settleSqlEvents } from './helpers/http.js';
 
 const COURIER_LIMIT = 5;
 const call = callerFor(createApp({ courierRateLimit: { max: COURIER_LIMIT, windowSeconds: 60 } }));
@@ -79,8 +79,11 @@ describe('Étape 9 — position des livreurs', () => {
 
   it('une requête refusée n’envoie AUCUNE requête SQL à PostgreSQL', async () => {
     for (let i = 0; i < COURIER_LIMIT; i++) await send(FIXTURE.courierId, { latitude: 45, longitude: 4 });
+    // Prisma émet ses événements « query » après coup : on les laisse arriver avant chaque mesure.
+    await settleSqlEvents();
     const before = sqlQueryLog.count;
     expect((await send(FIXTURE.courierId, { latitude: 45, longitude: 4 })).status).toBe(429);
+    await settleSqlEvents();
     expect(sqlQueryLog.count - before).toBe(0);
   });
 

@@ -24,6 +24,18 @@ beforeAll(async () => {
 });
 
 describe('Contrat OpenAPI respecté par l’implémentation', () => {
+  it('POST /auth/register → Account ; POST /auth/login → AccessToken', async () => {
+    const credentials = { email: 'contrat@test.fr', password: 'mot-de-passe-de-test' };
+    const created = await call('/api/v1/auth/register', {
+      method: 'POST',
+      token: null,
+      body: { firstName: 'Contrat', lastName: 'Test', phone: '+33600000009', ...credentials },
+    });
+    expectMatchesContract(created.body, 'Account');
+    const login = await call('/api/v1/auth/login', { method: 'POST', token: null, body: credentials });
+    expectMatchesContract(login.body, 'AccessToken');
+  });
+
   it('GET /orders → OrderPage / OrderSummary / Pagination', async () => {
     const res = await call('/api/v1/orders');
     expectMatchesContract(res.body, 'OrderPage');
