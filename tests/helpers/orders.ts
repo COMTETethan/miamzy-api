@@ -6,7 +6,7 @@ export async function createPendingOrder(userId = FIXTURE.userId): Promise<strin
   const res = await call(`/api/v1/restaurants/${FIXTURE.restaurantId}/orders`, {
     method: 'POST',
     as: { id: userId, role: 'CLIENT' },
-    body: { userId, items: [{ menuItemId: FIXTURE.burgerId, quantity: 1 }, { menuItemId: FIXTURE.friesId, quantity: 2 }] },
+    body: { items: [{ menuItemId: FIXTURE.burgerId, quantity: 1 }, { menuItemId: FIXTURE.friesId, quantity: 2 }] },
   });
   if (res.status !== 201) throw new Error(`création de commande impossible : ${res.status}`);
   return res.body.id as string;

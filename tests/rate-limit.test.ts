@@ -74,7 +74,7 @@ describe('Étape 6 — rate limiting par IP (Redis)', () => {
     const res = await call(`/api/v1/restaurants/${FIXTURE.restaurantId}/orders`, {
       ip,
       method: 'POST',
-      body: { userId: FIXTURE.userId, items: [{ menuItemId: FIXTURE.burgerId, quantity: 1 }] },
+      body: { items: [{ menuItemId: FIXTURE.burgerId, quantity: 1 }] },
     });
     expectError(res, 429, 'RATE_LIMIT_EXCEEDED');
     expect(await prisma.order.count()).toBe(0);

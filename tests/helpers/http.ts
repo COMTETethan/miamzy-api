@@ -22,6 +22,10 @@ export interface CallOptions {
 }
 
 export const CLIENT = { id: FIXTURE.userId, role: 'CLIENT' } as const;
+export const OTHER_CLIENT = { id: FIXTURE.otherUserId, role: 'CLIENT' } as const;
+export const COURIER = { id: FIXTURE.courierUserId, role: 'COURIER' } as const;
+export const OTHER_COURIER = { id: FIXTURE.otherCourierUserId, role: 'COURIER' } as const;
+export const ADMIN = { id: FIXTURE.adminId, role: 'ADMIN' } as const;
 
 /** Jeton d'accès valide pour une identité donnée (signé avec la clé de test). */
 export async function tokenFor(who: { id: string; role: Role } = CLIENT): Promise<string> {

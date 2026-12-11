@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { FIXTURE, resetDatabase, seedFixtures } from './helpers/db.js';
-import { call } from './helpers/http.js';
+import { call, COURIER } from './helpers/http.js';
 import { createPendingOrder } from './helpers/orders.js';
 
 interface Schema { required?: string[]; properties?: Record<string, unknown> }
@@ -59,9 +59,9 @@ describe('Contrat OpenAPI respecté par l’implémentation', () => {
   });
 
   it('PUT et GET /couriers/{id}/position → CourierPosition', async () => {
-    const put = await call(`/api/v1/couriers/${FIXTURE.courierId}/position`, { method: 'PUT', body: { latitude: 45.76, longitude: 4.83 } });
+    const put = await call(`/api/v1/couriers/${FIXTURE.courierId}/position`, { method: 'PUT', as: COURIER, body: { latitude: 45.76, longitude: 4.83 } });
     expectMatchesContract(put.body, 'CourierPosition');
-    expectMatchesContract((await call(`/api/v1/couriers/${FIXTURE.courierId}/position`)).body, 'CourierPosition');
+    expectMatchesContract((await call(`/api/v1/couriers/${FIXTURE.courierId}/position`, { as: COURIER })).body, 'CourierPosition');
   });
 
   it('erreurs → ErrorResponse', async () => {

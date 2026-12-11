@@ -2,17 +2,27 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { prisma, sqlQueryLog } from '../src/shared/db/prisma.js';
 import { FIXTURE, resetDatabase, resetRedis, seedFixtures } from './helpers/db.js';
-import { callerFor, expectError, settleSqlEvents } from './helpers/http.js';
+import { CLIENT, COURIER, OTHER_COURIER, callerFor, expectError, settleSqlEvents } from './helpers/http.js';
 
 const COURIER_LIMIT = 5;
 const call = callerFor(createApp({ courierRateLimit: { max: COURIER_LIMIT, windowSeconds: 60 } }));
 const position = (id: string) => `/api/v1/couriers/${id}/position`;
-const send = (id: string, body: unknown, ip?: string) => call(position(id), { method: 'PUT', body, ip });
+// Bloc 2 : chaque livreur envoie SA position avec SON jeton.
+const ownerOf = (id: string) => (id === FIXTURE.otherCourierId ? OTHER_COURIER : COURIER);
+const send = (id: string, body: unknown, ip?: string) => call(position(id), { method: 'PUT', body, ip, as: ownerOf(id) });
+
+/** Le client FIXTURE.userId a une commande payée que livre Léa : il a le droit de suivre sa position. */
+async function clientIsDeliveredByLea() {
+  await prisma.order.create({
+    data: { userId: FIXTURE.userId, restaurantId: FIXTURE.restaurantId, courierId: FIXTURE.courierUserId, status: 'PAID', paidAt: new Date(), subtotalCents: 1290, deliveryFeeCents: 250, totalCents: 1540 },
+  });
+}
 
 beforeEach(async () => {
   await resetDatabase();
   await seedFixtures();
   await resetRedis();
+  await clientIsDeliveredByLea();
 });
 
 describe('Étape 9 — position des livreurs', () => {
@@ -21,7 +31,7 @@ describe('Étape 9 — position des livreurs', () => {
     expect(put.status).toBe(200);
     expect(Object.keys(put.body).sort()).toEqual(['accuracyMeters', 'courierId', 'latitude', 'longitude', 'updatedAt']);
 
-    const get = await call(position(FIXTURE.courierId));
+    const get = await call(position(FIXTURE.courierId), { as: CLIENT });
     expect(get.status).toBe(200);
     expect(get.body).toEqual(put.body);
     expect(get.body.latitude).toBe(45.764);
@@ -30,7 +40,7 @@ describe('Étape 9 — position des livreurs', () => {
   it('remplace la position au lieu d’en ajouter : une seule ligne par livreur', async () => {
     for (let i = 1; i <= 4; i++) await send(FIXTURE.courierId, { latitude: 45 + i / 100, longitude: 4.8 });
     expect(await prisma.courierPosition.count()).toBe(1);
-    const get = await call(position(FIXTURE.courierId));
+    const get = await call(position(FIXTURE.courierId), { as: CLIENT });
     expect(get.body.latitude).toBe(45.04);
     expect(get.body.accuracyMeters).toBeNull();
   });
@@ -45,8 +55,8 @@ describe('Étape 9 — position des livreurs', () => {
   it('livreur inconnu : 404 ; position pas encore envoyée : 404 distinct ; id invalide : 400', async () => {
     const unknown = '00000000-0000-4000-8000-000000000000';
     expectError(await send(unknown, { latitude: 45, longitude: 4 }), 404, 'COURIER_NOT_FOUND');
-    expectError(await call(position(unknown)), 404, 'COURIER_NOT_FOUND');
-    expectError(await call(position(FIXTURE.courierId)), 404, 'COURIER_POSITION_UNKNOWN');
+    expectError(await call(position(unknown), { as: CLIENT }), 404, 'COURIER_NOT_FOUND');
+    expectError(await call(position(FIXTURE.courierId), { as: CLIENT }), 404, 'COURIER_POSITION_UNKNOWN');
     expectError(await send('pas-un-uuid', { latitude: 45, longitude: 4 }), 400, 'VALIDATION_ERROR');
   });
 
@@ -74,7 +84,7 @@ describe('Étape 9 — position des livreurs', () => {
   it('le spam des livreurs ne consomme pas le quota général de l’IP (les clients lisent toujours)', async () => {
     const sharedIp = '203.0.113.7';
     for (let i = 0; i < COURIER_LIMIT + 20; i++) await send(FIXTURE.courierId, { latitude: 45, longitude: 4 }, sharedIp);
-    expect((await call(position(FIXTURE.courierId), { ip: sharedIp })).status).toBe(200);
+    expect((await call(position(FIXTURE.courierId), { ip: sharedIp, as: CLIENT })).status).toBe(200);
   });
 
   it('une requête refusée n’envoie AUCUNE requête SQL à PostgreSQL', async () => {
@@ -91,7 +101,7 @@ describe('Étape 9 — position des livreurs', () => {
     const limited = callerFor(createApp({ rateLimit: { max: 3, windowSeconds: 60 } }));
     await send(FIXTURE.courierId, { latitude: 45, longitude: 4 });
     const ip = '203.0.113.8';
-    for (let i = 0; i < 3; i++) expect((await limited(position(FIXTURE.courierId), { ip })).status).toBe(200);
-    expectError(await limited(position(FIXTURE.courierId), { ip }), 429, 'RATE_LIMIT_EXCEEDED');
+    for (let i = 0; i < 3; i++) expect((await limited(position(FIXTURE.courierId), { ip, as: CLIENT })).status).toBe(200);
+    expectError(await limited(position(FIXTURE.courierId), { ip, as: CLIENT }), 429, 'RATE_LIMIT_EXCEEDED');
   });
 });
