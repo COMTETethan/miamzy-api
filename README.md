@@ -78,12 +78,13 @@ docker/      script d'initialisation PostgreSQL (création de la base de test)
 ## Configuration
 
 ```bash
-cp .env.example .env
+npm run env:init   # crée .env depuis .env.example avec des secrets ALÉATOIRES (mot de passe PostgreSQL, clé JWT)
 ```
 
 | Variable | Rôle | Défaut (`.env.example`) |
 |----------|------|-------------------------|
-| `DATABASE_URL` | PostgreSQL de dev | `postgresql://miamzy:change-me@localhost:5440/miamzy` |
+| `POSTGRES_PASSWORD` / `JWT_SECRET` | **Secrets**, vides dans `.env.example`, générés par `npm run env:init` | — |
+| `DATABASE_URL` | PostgreSQL de dev | `postgresql://miamzy:<POSTGRES_PASSWORD>@localhost:5440/miamzy` |
 | `TEST_DATABASE_URL` | PostgreSQL de test (isolée) | `…/miamzy_test` |
 | `REDIS_URL` / `TEST_REDIS_URL` | Redis de dev / de test | `redis://localhost:6390/0` et `/15` |
 | `PORT` | Port HTTP | `3000` |
@@ -201,7 +202,7 @@ U=b0000000-0000-4000-8000-000000000001   # utilisateur de démo
 curl -s "$API/api/v1/orders?page=2&limit=50" | jq '.pagination'
 
 # Récupérer deux articles du restaurant de démo
-ITEMS=($(psql postgresql://miamzy:change-me@localhost:5440/miamzy -Atc \
+ITEMS=($(psql "$(grep ^DATABASE_URL= .env | cut -d= -f2- | sed 's/?schema=public//')" -Atc \
   "SELECT id FROM menu_items WHERE restaurant_id='$R' ORDER BY name LIMIT 2"))
 
 # Créer une commande (avec un code promo facultatif)

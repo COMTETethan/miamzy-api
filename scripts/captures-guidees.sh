@@ -17,7 +17,7 @@ SHOTS="${SHOTS:-$HOME/Pictures/Screenshots}"
 API=http://localhost:3000
 R=a0000000-0000-4000-8000-000000000001
 U=b0000000-0000-4000-8000-000000000001
-export PGPASSWORD=change-me
+export PGPASSWORD="$(grep -E '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)"  # lu dans .env, jamais écrit ici
 PSQL="psql -h localhost -p 5440 -U miamzy miamzy"
 JSON='Content-Type: application/json'
 MARK=$(mktemp)
