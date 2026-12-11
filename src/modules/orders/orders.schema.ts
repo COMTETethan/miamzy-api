@@ -18,10 +18,17 @@ export const listOrdersQuerySchema = z.object({
 });
 export type ListOrdersQuery = z.output<typeof listOrdersQuerySchema>;
 
-const cartLineSchema = z.strictObject({
+/**
+ * Ligne de panier : le client envoie un article et une quantité, RIEN d'autre. Un prix, un nom ou un total envoyé
+ * est ignoré (z.object retire les champs non prévus) : le prix est toujours celui de la carte, en base.
+ * La quantité doit être un entier ; sa plage (1 à 50) est une règle métier vérifiée par le service (422).
+ */
+const cartLineSchema = z.object({
   menuItemId: z.uuid({ message: 'menuItemId doit être un UUID.' }),
-  quantity: z.int().min(1).max(50),
+  quantity: z.int({ message: 'quantity doit être un nombre entier.' }),
 });
+export const MIN_QUANTITY = 1;
+export const MAX_QUANTITY = 50;
 
 /**
  * Corps de création de commande. Bloc 2 : `userId` n'en fait plus partie (le client est celui du jeton) ;

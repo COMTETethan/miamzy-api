@@ -5,7 +5,7 @@ import { unauthorized } from '../../shared/auth/tokens.js';
 import { conflict, notFound, unprocessable } from '../../shared/errors/app-error.js';
 import { toOrderDto, toOrderSummaryDto, type OrderDto } from './orders.mapper.js';
 import { catalogRepository, ordersRepository } from './orders.repository.js';
-import { ORDER_STATUSES, type CreateOrderInput, type ListOrdersQuery, type OrderStatusValue } from './orders.schema.js';
+import { MAX_QUANTITY, MIN_QUANTITY, ORDER_STATUSES, type CreateOrderInput, type ListOrdersQuery, type OrderStatusValue } from './orders.schema.js';
 import { resolvePromotion, type ApplicablePromotion } from '../promotions/promotions.service.js';
 import { computeTotals, priceLine, type PricedLine } from './pricing.js';
 
@@ -70,6 +70,13 @@ async function priceCart(restaurantId: string, cart: CreateOrderInput['items']):
 export async function createOrder(principal: Principal, restaurantId: string, input: CreateOrderInput): Promise<OrderDto> {
   if (input.items.length === 0) {
     throw unprocessable('EMPTY_CART', 'Le panier est vide : ajoutez au moins un article dans « items ».');
+  }
+  // Quantité négative, nulle ou démesurée : la requête est lisible mais la valeur n'a pas de sens ⇒ 422.
+  const badQuantities = input.items.filter((line) => line.quantity < MIN_QUANTITY || line.quantity > MAX_QUANTITY);
+  if (badQuantities.length > 0) {
+    throw unprocessable('INVALID_QUANTITY', `Chaque quantité doit être comprise entre ${MIN_QUANTITY} et ${MAX_QUANTITY}.`, {
+      menuItemIds: badQuantities.map((line) => line.menuItemId),
+    });
   }
   const restaurant = await catalogRepository.findRestaurant(restaurantId);
   if (!restaurant) throw notFound('RESTAURANT_NOT_FOUND', 'Le restaurant demandé est introuvable.');

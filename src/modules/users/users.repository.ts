@@ -28,6 +28,11 @@ export const usersRepository = {
     return prisma.user.findUnique({ where: { email }, select: { id: true, role: true, passwordHash: true } });
   },
 
+  /** `data` ne contient QUE les champs de la liste blanche (construit champ par champ par le service). */
+  updateProfile(id: string, data: { firstName?: string; lastName?: string; phone?: string }): Promise<AccountRow> {
+    return prisma.user.update({ where: { id }, data, select: accountSelect });
+  },
+
   findAccount(id: string): Promise<AccountRow | null> {
     return prisma.user.findUnique({ where: { id }, select: accountSelect });
   },

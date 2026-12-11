@@ -2,6 +2,7 @@ import type { Principal } from '../../shared/auth/principal.js';
 import { notFound } from '../../shared/errors/app-error.js';
 import { toAccountDto, toPublicUserProfile, type AccountDto, type PublicUserProfileDto } from './users.dto.js';
 import { usersRepository } from './users.repository.js';
+import type { UpdateProfileInput } from './users.schema.js';
 
 const userNotFound = () => notFound('USER_NOT_FOUND', "L'utilisateur demandé est introuvable.");
 
@@ -18,4 +19,10 @@ export async function getMyAccount(principal: Principal): Promise<AccountDto> {
   const row = await usersRepository.findAccount(principal.userId);
   if (!row) throw userNotFound();
   return toAccountDto(row);
+}
+
+/** Modifie SON profil : l'identifiant vient du jeton, les champs modifiables sont recopiés un par un. */
+export async function updateMyProfile(principal: Principal, input: UpdateProfileInput): Promise<AccountDto> {
+  const data = { firstName: input.firstName, lastName: input.lastName, phone: input.phone };
+  return toAccountDto(await usersRepository.updateProfile(principal.userId, data));
 }
