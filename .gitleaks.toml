@@ -1,0 +1,16 @@
+# Configuration gitleaks (recherche de secrets) — règles par défaut + exceptions justifiées.
+# Lancer : npm run secrets:scan   (historique complet)   |   CI : .github/workflows/secrets.yml
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Valeurs qui ressemblent à des secrets mais n'en sont pas"
+# L'en-tête Idempotency-Key porte un UUID aléatoire choisi par le client pour UNE intention de paiement :
+# ce n'est pas un secret (il ne donne aucun accès), il est affiché exprès dans les preuves d'idempotence.
+regexTarget = "line"
+regexes = [
+  '''Idempotency-Key: [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}''',
+  '''idempotency_keys WHERE key='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'''',
+]
+# Jetons abrégés dans les preuves (« Bearer eyJhbGciOiJIU… ») : tronqués, inutilisables.
+stopwords = ["eyJhbGciOiJIU…"]

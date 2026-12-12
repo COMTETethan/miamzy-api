@@ -1,0 +1,157 @@
+# Cours ch. 2 — 422 pour une requête lisible mais invalide
+# Généré le 2026-12-11T11:08:53Z par scripts/preuves/bloc2/cours-validation-422.sh
+
+## 1. Corps JSON au mauvais type (quantité en texte, identifiant qui n'est pas un UUID) : 422
+$ curl -X POST http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders -H 'Authorization: Bearer eyJhbGciOiJIU…' -H 'Content-Type: application/json' -d '{"items":[{"menuItemId":"pas-un-uuid","quantity":"deux"}]}'
+HTTP/1.1 422 Unprocessable Entity
+content-type: application/json
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: same-origin
+origin-agent-cluster: ?1
+ratelimit-limit: 100
+ratelimit-remaining: 97
+ratelimit-reset: 54
+referrer-policy: no-referrer
+strict-transport-security: max-age=15552000; includeSubDomains
+x-content-type-options: nosniff
+x-dns-prefetch-control: off
+x-download-options: noopen
+x-frame-options: SAMEORIGIN
+x-permitted-cross-domain-policies: none
+x-xss-protection: 0
+
+{
+  "code": "VALIDATION_ERROR",
+  "details": [
+    {
+      "location": "body",
+      "path": "items.0.menuItemId",
+      "message": "menuItemId doit être un UUID."
+    },
+    {
+      "location": "body",
+      "path": "items.0.quantity",
+      "message": "quantity doit être un nombre entier."
+    }
+  ]
+}
+
+
+## 2. Corps au mauvais format (téléphone) : 422
+$ curl -X PATCH http://localhost:3000/api/v1/users/me -H 'Authorization: Bearer eyJhbGciOiJIU…' -H 'Content-Type: application/json' -d '{"phone":"<script>"}'
+HTTP/1.1 422 Unprocessable Entity
+content-type: application/json
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: same-origin
+origin-agent-cluster: ?1
+ratelimit-limit: 100
+ratelimit-remaining: 96
+ratelimit-reset: 54
+referrer-policy: no-referrer
+strict-transport-security: max-age=15552000; includeSubDomains
+x-content-type-options: nosniff
+x-dns-prefetch-control: off
+x-download-options: noopen
+x-frame-options: SAMEORIGIN
+x-permitted-cross-domain-policies: none
+x-xss-protection: 0
+
+{
+  "code": "VALIDATION_ERROR",
+  "details": [
+    {
+      "location": "body",
+      "path": "phone",
+      "message": "phone doit être un numéro de téléphone."
+    }
+  ]
+}
+
+
+## 3. Valeur hors liste (moyen de paiement) : 422
+$ curl -X POST http://localhost:3000/api/v1/orders/fc48146d-4a9e-4fdd-b0d0-54c1292dd0f6/payments -H 'Authorization: Bearer eyJhbGciOiJIU…' -H 'Content-Type: application/json' -H 'Idempotency-Key: b9cea8ca-71ad-4506-8c6b-e3c5a33e720c' -d '{"method":"BITCOIN"}'
+HTTP/1.1 422 Unprocessable Entity
+content-type: application/json
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: same-origin
+origin-agent-cluster: ?1
+ratelimit-limit: 100
+ratelimit-remaining: 95
+ratelimit-reset: 54
+referrer-policy: no-referrer
+strict-transport-security: max-age=15552000; includeSubDomains
+x-content-type-options: nosniff
+x-dns-prefetch-control: off
+x-download-options: noopen
+x-frame-options: SAMEORIGIN
+x-permitted-cross-domain-policies: none
+x-xss-protection: 0
+
+{
+  "code": "VALIDATION_ERROR",
+  "details": [
+    {
+      "location": "body",
+      "path": "method",
+      "message": "method doit valoir CARD, PAYPAL ou MEAL_VOUCHER."
+    }
+  ]
+}
+
+
+## 4. En revanche, une requête MAL FORMÉE reste en 400
+# identifiant d'URL invalide
+$ curl http://localhost:3000/api/v1/orders/123 -H 'Authorization: Bearer eyJhbGciOiJIU…'
+HTTP/1.1 400 Bad Request
+content-type: application/json
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: same-origin
+origin-agent-cluster: ?1
+ratelimit-limit: 100
+ratelimit-remaining: 94
+ratelimit-reset: 54
+referrer-policy: no-referrer
+strict-transport-security: max-age=15552000; includeSubDomains
+x-content-type-options: nosniff
+x-dns-prefetch-control: off
+x-download-options: noopen
+x-frame-options: SAMEORIGIN
+x-permitted-cross-domain-policies: none
+x-xss-protection: 0
+
+{
+  "code": "VALIDATION_ERROR",
+  "details": [
+    {
+      "location": "params",
+      "path": "orderId",
+      "message": "orderId doit être un UUID."
+    }
+  ]
+}
+
+
+# JSON illisible
+$ curl -X POST http://localhost:3000/api/v1/restaurants/a0000000-0000-4000-8000-000000000001/orders -H 'Authorization: Bearer eyJhbGciOiJIU…' -H 'Content-Type: application/json' -d '{"items": ['
+HTTP/1.1 400 Bad Request
+content-type: application/json
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: same-origin
+origin-agent-cluster: ?1
+ratelimit-limit: 100
+ratelimit-remaining: 93
+ratelimit-reset: 54
+referrer-policy: no-referrer
+strict-transport-security: max-age=15552000; includeSubDomains
+x-content-type-options: nosniff
+x-dns-prefetch-control: off
+x-download-options: noopen
+x-frame-options: SAMEORIGIN
+x-permitted-cross-domain-policies: none
+x-xss-protection: 0
+
+{
+  "code": "INVALID_JSON"
+}
+
+

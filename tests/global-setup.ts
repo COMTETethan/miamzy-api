@@ -4,6 +4,7 @@ import { execSync } from 'node:child_process';
 export default function setup() {
   execSync('npx prisma migrate deploy', {
     stdio: 'pipe',
-    env: { ...process.env, DATABASE_URL: process.env.TEST_DATABASE_URL },
+    // Les migrations passent par directUrl : on la force AUSSI sur la base de test (sinon elle viendrait de .env = dev).
+    env: { ...process.env, DATABASE_URL: process.env.TEST_DATABASE_URL, DIRECT_DATABASE_URL: process.env.TEST_DATABASE_URL },
   });
 }

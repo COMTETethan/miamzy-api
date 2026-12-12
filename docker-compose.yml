@@ -8,11 +8,15 @@ services:
       # Aucune valeur par défaut pour un secret : sans .env, `docker compose up` refuse de démarrer.
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env (npm run env:init)}
       POSTGRES_DB: ${POSTGRES_DB:-miamzy}
+      # Mot de passe du compte de l'API (miamzy_app, droits minimaux), créé à l'initialisation d'un volume neuf.
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD manquant dans .env (npm run env:init)}
     ports:
       - "127.0.0.1:5440:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/01-test-db.sql:ro
+      - ./docker/02-app-role.sh:/docker-entrypoint-initdb.d/02-app-role.sh:ro
+      - ./scripts/db:/miamzy:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-miamzy} -d ${POSTGRES_DB:-miamzy}"]
       interval: 3s
@@ -29,12 +33,25 @@ services:
       timeout: 3s
       retries: 20
 
+  # Migrations : service ponctuel, avec le compte PROPRIÉTAIRE des tables. Il applique les migrations, puis
+  # (re)donne ses droits au compte de l'API, et s'arrête. L'API, elle, ne connaît jamais ce mot de passe.
+  migrate:
+    build: .
+    command: ["sh", "-c", "npx prisma migrate deploy && sh scripts/db/render-app-role.sh | npx prisma db execute --stdin --schema prisma/schema.prisma"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-miamzy}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}@postgres:5432/${POSTGRES_DB:-miamzy}?schema=public
+      DIRECT_DATABASE_URL: postgresql://${POSTGRES_USER:-miamzy}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}@postgres:5432/${POSTGRES_DB:-miamzy}?schema=public
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD manquant}
+    depends_on:
+      postgres: { condition: service_healthy }
+
   api:
     build: .
     environment:
       NODE_ENV: production
       PORT: 3000
-      DATABASE_URL: postgresql://${POSTGRES_USER:-miamzy}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}@postgres:5432/${POSTGRES_DB:-miamzy}?schema=public
+      # Compte de l'API : lire et écrire des lignes, rien d'autre (ni DROP, ni ALTER, ni TRUNCATE).
+      DATABASE_URL: postgresql://miamzy_app:${APP_DB_PASSWORD:?APP_DB_PASSWORD manquant}@postgres:5432/${POSTGRES_DB:-miamzy}?schema=public
       REDIS_URL: redis://redis:6379/0
       RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-100}
       RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-60}
@@ -46,7 +63,7 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
-      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
 
 volumes:

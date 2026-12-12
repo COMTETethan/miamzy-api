@@ -1,0 +1,80 @@
+# Cours ch. 2 — compte de base avec le minimum de droits
+# Généré le 2026-12-11T11:08:46Z par scripts/preuves/bloc2/cours-moindre-privilege.sh
+
+## 1. Deux comptes : le propriétaire (migrations) et celui de l'API
+$ psql -c "SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolcanlogin FROM pg_roles WHERE rolname IN ('miamzy', 'miamzy_app') ORDER BY rolname"
+  rolname   | rolsuper | rolcreatedb | rolcreaterole | rolcanlogin 
+------------+----------+-------------+---------------+-------------
+ miamzy     | t        | t           | t             | t
+ miamzy_app | f        | f           | f             | t
+(2 rows)
+
+
+## 2. Les droits de miamzy_app : lire et écrire des lignes, sur chaque table métier
+$ psql -c "SELECT table_name, string_agg(privilege_type, ', ' ORDER BY privilege_type) AS droits FROM information_schema.role_table_grants WHERE grantee = 'miamzy_app' GROUP BY table_name ORDER BY table_name"
+    table_name     |             droits             
+-------------------+--------------------------------
+ courier_positions | DELETE, INSERT, SELECT, UPDATE
+ couriers          | DELETE, INSERT, SELECT, UPDATE
+ idempotency_keys  | DELETE, INSERT, SELECT, UPDATE
+ menu_items        | DELETE, INSERT, SELECT, UPDATE
+ order_items       | DELETE, INSERT, SELECT, UPDATE
+ orders            | DELETE, INSERT, SELECT, UPDATE
+ partner_tokens    | DELETE, INSERT, SELECT, UPDATE
+ payments          | DELETE, INSERT, SELECT, UPDATE
+ promo_codes       | DELETE, INSERT, SELECT, UPDATE
+ restaurants       | DELETE, INSERT, SELECT, UPDATE
+ users             | DELETE, INSERT, SELECT, UPDATE
+(11 rows)
+
+
+## 3. Ce qu'il ne peut PAS faire (droits lus dans PostgreSQL, sans rien essayer de destructeur)
+$ psql -c "SELECT
+  bool_or(tableowner = 'miamzy_app')                                      AS proprietaire_d_une_table_donc_drop_alter,
+  bool_or(has_table_privilege('miamzy_app', schemaname || '.' || tablename, 'TRUNCATE'))   AS truncate,
+  bool_or(has_table_privilege('miamzy_app', schemaname || '.' || tablename, 'REFERENCES')) AS references,
+  bool_or(has_table_privilege('miamzy_app', schemaname || '.' || tablename, 'TRIGGER'))    AS trigger
+FROM pg_tables WHERE schemaname = 'public'"
+ proprietaire_d_une_table_donc_drop_alter | truncate | references | trigger 
+------------------------------------------+----------+------------+---------
+ f                                        | f        | f          | f
+(1 row)
+
+
+$ psql -c "SELECT has_schema_privilege('miamzy_app', 'public', 'CREATE') AS creer_des_tables,
+  has_database_privilege('miamzy_app', current_database(), 'CREATE') AS creer_des_schemas,
+  has_table_privilege('miamzy_app', '_prisma_migrations', 'SELECT') AS lire_les_migrations"
+ creer_des_tables | creer_des_schemas | lire_les_migrations 
+------------------+-------------------+---------------------
+ f                | f                 | f
+(1 row)
+
+
+(f partout : sans propriété ni droit TRUNCATE/CREATE, DROP TABLE, ALTER TABLE, TRUNCATE et CREATE TABLE sont refusés par PostgreSQL)
+
+## 4. Ce qu'il peut faire : le travail de l'API (lecture)
+$ psql -U miamzy_app -c "SELECT count(*) AS commandes FROM orders"
+ commandes 
+-----------
+      5056
+(1 row)
+
+
+## 5. Une tentative de lecture interdite, refusée (lecture seule, sans effet)
+$ psql -U miamzy_app -c "SELECT * FROM _prisma_migrations LIMIT 1"
+ERROR:  permission denied for table _prisma_migrations
+
+## 6. L'API qui tourne est connectée avec miamzy_app
+$ psql -c "SELECT usename, count(*) AS connexions FROM pg_stat_activity WHERE datname = 'miamzy' AND usename IS NOT NULL AND pid <> pg_backend_pid() GROUP BY usename ORDER BY usename"
+  usename   | connexions 
+------------+------------
+ miamzy_app |          1
+(1 row)
+
+
+## 7. Le conteneur de l'API ne reçoit pas le mot de passe propriétaire (docker-compose.yml, service api)
+$ sed -n '/^  api:/,/^volumes:/p' docker-compose.yml | grep -E 'DATABASE_URL|PASSWORD'
+      DATABASE_URL: postgresql://miamzy_app:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+
+# Essai réel fait sur une base Docker JETABLE (volume neuf, projet séparé, supprimé ensuite) :
+#   SET ROLE miamzy_app; DROP TABLE orders;  →  ERROR:  must be owner of table orders

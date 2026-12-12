@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Miamzy API
-  version: 2.0.0
+  version: 2.1.0
   description: |
     API REST de **Miamzy**, startup (fictive) de livraison de repas.
 
@@ -25,6 +25,10 @@ info:
       sans ralentir les autres livreurs.
 
     **Historique du contrat**
+
+    - `2.1.0` (après le chapitre 2 du cours) — un corps JSON lisible mais invalide (type, format,
+      valeur) renvoie `422 VALIDATION_ERROR` au lieu de `400` ; `400` reste réservé aux paramètres
+      d'URL, de requête et aux en-têtes mal formés, et au JSON illisible (`INVALID_JSON`).
 
     - `2.0.0` (bloc 2) — authentification obligatoire et données cloisonnées par propriétaire
       (étape 4 : `userId` retiré du corps de création de commande, `GET /users/me` ajouté).
@@ -88,6 +92,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '409': { $ref: '#/components/responses/Conflict' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
 
@@ -120,6 +125,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
         '429':
           description: Trop d'échecs de connexion sur ce compte ou depuis cette IP (`TOO_MANY_LOGIN_ATTEMPTS`).
           headers:
@@ -315,6 +321,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
     get:
@@ -545,6 +552,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
 
@@ -614,6 +622,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
     get:
@@ -1022,7 +1031,7 @@ components:
   responses:
     BadRequest:
       description: |
-        Requête invalide : `VALIDATION_ERROR` (paramètre, corps ou en-tête invalide),
+        Requête mal formée : `VALIDATION_ERROR` (paramètre d'URL, de requête ou en-tête invalide),
         `INVALID_JSON` (JSON illisible), `IDEMPOTENCY_KEY_MISSING`, `IDEMPOTENCY_KEY_INVALID`.
       content:
         application/json:
@@ -1033,9 +1042,9 @@ components:
                 error:
                   code: VALIDATION_ERROR
                   message: La requête contient des données invalides.
-                  details: [{ location: body, path: items.0.quantity, message: Too small, expected number to be >=1 }]
+                  details: [{ location: params, path: orderId, message: orderId doit être un UUID. }]
                   timestamp: '2026-11-20T10:00:00.000Z'
-                  path: /api/v1/restaurants/0b6e8f4c-2a39-4d6b-8c47-1a2b3c4d5e6f/orders
+                  path: /api/v1/orders/123
             invalidJson:
               value:
                 error:
@@ -1121,7 +1130,8 @@ components:
               path: /api/v1/restaurants/0b6e8f4c-2a39-4d6b-8c47-1a2b3c4d5e6f/orders
     UnprocessableEntity:
       description: |
-        Requête bien formée mais refusée par les règles métier : `EMPTY_CART`, `INVALID_QUANTITY`, `INVALID_ORDER_STATUS`,
+        Requête lisible mais invalide : `VALIDATION_ERROR` (corps JSON au mauvais type, format ou valeur,
+        avec le détail des champs), et règles métier : `EMPTY_CART`, `INVALID_QUANTITY`, `INVALID_ORDER_STATUS`,
         `MENU_ITEM_NOT_IN_RESTAURANT`, `MENU_ITEM_UNAVAILABLE`, `ORDER_NOT_PAYABLE`,
         `PROMO_CODE_INVALID` (depuis 1.1.0 ; `details.reason` = `UNKNOWN`, `EXPIRED` ou `INACTIVE`).
       content:

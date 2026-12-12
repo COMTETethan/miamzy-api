@@ -8,7 +8,9 @@ RUN npx prisma generate
 COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
 COPY docs ./docs
+COPY scripts/db ./scripts/db
 RUN npm run build
 EXPOSE 3000
-# Applique les migrations puis démarre l'API.
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/src/server.js"]
+# Démarre l'API. Les migrations sont appliquées AVANT, par le service « migrate » (compte propriétaire) :
+# l'API tourne avec un compte qui ne peut ni créer, ni modifier, ni supprimer de table.
+CMD ["node", "dist/src/server.js"]
